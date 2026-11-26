@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useSearchParams, Link } from "react-router-dom";
 import { api } from "../api";
+import { chapterLink } from "../comic-links";
 import SmartImage from "../components/SmartImage";
 import type { ContentType } from "../types";
 
 export default function Detail() {
   const { type = "anime", slug = "" } = useParams();
+  const [params] = useSearchParams();
+  const provider = params.get("provider") ?? undefined;
   const contentType = type as ContentType;
   const comic = ["manga", "manhwa", "manhua"].includes(type);
-  const query = useQuery({ queryKey: ["detail", contentType, slug], queryFn: () => api.detail(contentType, slug) });
+  const query = useQuery({ queryKey: ["detail", contentType, slug, provider], queryFn: () => api.detail(contentType, slug, provider) });
   const content = query.data?.content;
   const [bookmarkMsg, setBookmarkMsg] = useState("");
 
@@ -57,7 +60,7 @@ export default function Detail() {
       <div className="section-heading"><h2>{comic ? "Chapter" : "Episode"}</h2><span>{content.episodes.length}</span></div>
       {content.episodes.length === 0 && <p className="muted">Daftar {comic ? "chapter" : "episode"} belum tersedia.</p>}
       <div className="episode-list">
-        {content.episodes.map((episode, i) => <Link key={episode.id} to={comic ? `/read/${content.type}/${encodeURIComponent(content.providerId)}/${encodeURIComponent(episode.providerEpisodeId)}` : `/watch/${content.type}/${encodeURIComponent(episode.providerEpisodeId)}?content=${encodeURIComponent(content.providerId)}&title=${encodeURIComponent(content.title)}` } className="episode-row">
+        {content.episodes.map((episode, i) => <Link key={episode.id} to={comic ? chapterLink(content.type, content.providerId, episode.providerEpisodeId, content.provider) : `/watch/${content.type}/${encodeURIComponent(episode.providerEpisodeId)}?content=${encodeURIComponent(content.providerId)}&title=${encodeURIComponent(content.title)}` } className="episode-row">
           <span className="episode-number">{episode.episodeNumber || i + 1}</span>
           <span>{episode.title}</span>
           <span className="episode-arrow">›</span>

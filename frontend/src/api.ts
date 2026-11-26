@@ -24,16 +24,16 @@ export const api = {
   latest: (type: ContentType, page = 1) => request<{ items: Content[] }>(`/api/catalog/latest?type=${type}&page=${page}`),
   schedule: (type: ContentType) => request<{ schedule: unknown }>(`/api/catalog/schedule?type=${type}`),
   search: (type: ContentType, query: string) => request<{ items: Content[] }>(`/api/catalog/search?type=${type}&query=${encodeURIComponent(query)}`),
-  detail: (type: ContentType, slug: string) => request<{ content: Content }>(`/api/catalog/${type}/detail/${encodeURIComponent(slug)}`),
+  detail: (type: ContentType, slug: string, provider?: string) => request<{ content: Content }>(`/api/catalog/${type}/detail/${encodeURIComponent(slug)}${provider ? `?${new URLSearchParams({ provider })}` : ""}`),
   episode: (type: ContentType, slug: string) => request<{ episode: { title: string; sources: MediaSource[]; previousEpisode?: string; nextEpisode?: string } }>(`/api/episodes/${type}/${encodeURIComponent(slug)}`),
   resolveVideo: (type: ContentType, slug: string) => request<{
     episode: { title: string; sources: MediaSource[]; previousEpisode?: string; nextEpisode?: string };
     unavailable: string[];
   }>(`/api/media/video/resolve?${new URLSearchParams({ type, slug })}`),
   mirrors: (type: ContentType, slug: string) => request<{ sources: MediaSource[] }>(`/api/episodes/${type}/${encodeURIComponent(slug)}/mirrors`),
-  comicChapter: (type: ContentType, slug: string, chapter: string) => request<{
-    content: Content; chapter: Episode; pages: Array<string | null>;
-  }>(`/api/media/comic/resolve?${new URLSearchParams({ type, slug, chapter })}`),
+  comicChapter: (type: ContentType, slug: string, chapter: string, provider?: string) => request<{
+    content: Content; chapter: Episode; pages: Array<string | null>; readingProvider: string;
+  }>(`/api/media/comic/resolve?${new URLSearchParams({ type, slug, chapter, ...(provider ? { provider } : {}) })}`),
   popular: (type: ContentType, page = 1) => request<{ items: Content[] }>(`/api/${type}/popular?page=${page}`),
   comicStatus: () => request<{ enabled: boolean; reason: string }>("/api/comics/status"),
   providerStatus: () => request<{ providers: Array<{ type: string; provider: string; available: boolean; reason?: string }> }>("/api/catalog/provider-status"),

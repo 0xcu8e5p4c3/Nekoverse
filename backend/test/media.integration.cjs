@@ -22,6 +22,21 @@ test("video and comic routes isolate upstream failures and categories", { timeou
     "/comic/type/manhwa?page=1": {
       comics: [{ slug: "book", title: "Book", type: "manhwa" }, { slug: "other", title: "Other", type: "manga" }]
     },
+    "/comic/type/manga?page=1": { status: false, message: "upstream error" },
+    "/comic/bacakomik/only/manga?page=1": { comics: [{ slug: "backup-title", title: "Backup Title", type: "manga" }] },
+    "/comic/bacakomik/detail/backup-title": {
+      manga: { slug: "backup-title", title: "Backup Title", type: "manga" },
+      chapters: [{ slug: "baca-part", title: "Chapter 4" }]
+    },
+    "/comic/bacakomik/chapter/baca-part": { images: ["https://images.example/fallback.webp"] },
+    "/comic/comic/original-title": {
+      comic: { slug: "original-title", title: "Backup Title", type: "manga" },
+      chapters: [{ slug: "original-part", title: "Chapter 4" }]
+    },
+    "/comic/bacakomik/search/Backup%20Title": { comics: [
+      { slug: "backup-title", title: "Backup Title", type: "manga" },
+      { slug: "wrong-type", title: "Backup Title", type: "manhua" }
+    ] },
     "/comic/search?q=book&page=1": {
       comics: [{ slug: "book", title: "Book", type: "manhwa" }, { slug: "unknown", title: "Unknown" }]
     },
@@ -32,7 +47,7 @@ test("video and comic routes isolate upstream failures and categories", { timeou
     requests.push(req.url);
     const data = fixtures[req.url];
     res.writeHead(data ? 200 : 404, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(data ? { data } : { error: "missing" }));
+    res.end(JSON.stringify(data ? ("status" in data ? data : { data }) : { error: "missing" }));
   }).listen(0, "127.0.0.1");
   t.after(() => upstream.close());
   await once(upstream, "listening");
@@ -87,4 +102,18 @@ test("video and comic routes isolate upstream failures and categories", { timeou
   assert.deepEqual(comic.pages, ["https://images.example/1.webp", null, "https://images.example/3.webp"]);
   assert.equal(comic.content.provider, "sanka-manhwa");
   assert.equal(requests.filter(url => url.startsWith("/comic/chapter/")).length, 1);
+
+  const backupCatalog = await (await get("/api/manga/home")).json();
+  assert.equal(backupCatalog.items[0].provider, "sanka-bacakomik-manga");
+  const detail = await (await get("/api/manga/detail/backup-title?provider=sanka-bacakomik-manga")).json();
+  assert.equal(detail.content.provider, "sanka-bacakomik-manga");
+  assert.equal((await get("/api/manhua/detail/backup-title?provider=sanka-bacakomik-manga")).status, 404);
+  const fallbackResponse = await get("/api/media/comic/resolve?type=manga&slug=original-title&chapter=original-part");
+  assert.equal(fallbackResponse.status, 200);
+  const fallback = await fallbackResponse.json();
+  assert.equal(fallback.content.provider, "sanka-manga");
+  assert.equal(fallback.chapter.providerEpisodeId, "original-part");
+  assert.equal(fallback.readingProvider, "sanka-bacakomik-manga");
+  assert.deepEqual(fallback.pages, ["https://images.example/fallback.webp"]);
+  assert(!requests.some(url => url.includes("wrong-type")));
 });

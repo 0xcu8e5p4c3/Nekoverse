@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import type { ContentType } from "../types";
+import { chapterLink, detailLink } from "../comic-links";
 import SmartImage from "../components/SmartImage";
 
 export default function Library() {
@@ -41,11 +42,11 @@ export default function Library() {
             {query.data.bookmarks.length ? (
               query.data.bookmarks.map((item: any) => (
                 <div className="bookmark-card" key={item.id}>
-                  <Link to={`/content/${item.content_type}/${encodeURIComponent(item.content_id)}`} className="bookmark-cover">
+                  <Link to={detailLink(item.content_type, item.content_id, item.provider)} className="bookmark-cover">
                     <SmartImage src={item.cover_url} alt={item.title || "Cover"} />
                   </Link>
                   <div className="bookmark-info">
-                    <Link to={`/content/${item.content_type}/${encodeURIComponent(item.content_id)}`}>
+                    <Link to={detailLink(item.content_type, item.content_id, item.provider)}>
                       <h3>{item.title}</h3>
                     </Link>
                     <span className="type-badge">{item.content_type}</span>
@@ -99,10 +100,10 @@ export default function Library() {
             </div>
             {query.data.history.read.length ? (
               query.data.history.read.map((item: any) => {
-                const type = /^sanka-(manga|manhwa|manhua)$/.exec(item.provider)?.[1];
+                const type = /^sanka-(?:[a-z]+-)?(manga|manhwa|manhua)$/.exec(item.provider)?.[1];
                 const label = `${item.content_title || item.content_id} · ${item.chapter_title || item.chapter_id} (Hal. ${item.page_number})`;
                 return type ? <Link className="simple-row" key={item.id}
-                  to={`/read/${type}/${encodeURIComponent(item.content_id)}/${encodeURIComponent(item.chapter_id)}?page=${item.page_number}`}>
+                  to={chapterLink(type, item.content_id, item.chapter_id, item.provider, item.page_number)}>
                   {label}
                 </Link> : (
                 <div className="simple-row" style={{ marginBottom: 8 }} key={item.id}>

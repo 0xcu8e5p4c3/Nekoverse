@@ -74,7 +74,10 @@ export class SankaClient {
   }
 
   private async fetchJson(url: URL, path: string, cacheSeconds: number): Promise<object> {
-    const provider = path.startsWith("/comic/") ? "comic" : path.split("/")[2];
+    const segment = path.split("/")[2];
+    const provider = path.startsWith("/comic/") && ["type", "populer", "search", "comic", "chapter"].includes(segment)
+      ? "comic"
+      : segment;
     for (let attempts = 1; ; attempts++) {
       const result = await sankaQueue.add(async () => {
         if (Date.now() < retryAfterUntil) throw new Error("Sanka API rate limit cooldown is active.");
@@ -108,6 +111,7 @@ export class SankaClient {
           const payload: unknown = await readJson(response);
           if (!payload || typeof payload !== "object" ||
               (!Array.isArray(payload) && ("success" in payload && payload.success === false ||
+                "status" in payload && payload.status === false ||
                 "error" in payload && Boolean(payload.error)))) {
             throw new Error("Invalid JSON payload.");
           }

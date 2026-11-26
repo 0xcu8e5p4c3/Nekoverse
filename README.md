@@ -150,3 +150,5 @@ Ini adalah starter MVP yang dapat dijalankan, bukan klaim bahwa semua endpoint a
 Isi `SANKA_COMIC_IMAGE_HOSTS` dengan hostname HTTPS yang telah ditinjau dan diizinkan untuk penyajian gambar chapter. Katalog komik aktif saat daftar host tersedia. Reader memuat URL langsung dari host sumber. Supabase menyimpan metadata bookmark dan progres baca.
 
 Jalankan uji integrasi lokal dengan `npm run build && node --test backend/test/media.integration.cjs`. Skenario ini menggunakan fixture HTTP lokal.
+
+Katalog dan pencarian komik beralih ke sumber cadangan saat hasil kosong atau gagal. Detail yang pernah berhasil dapat digunakan kembali dari cache metadata hingga enam jam ketika upstream gagal. Reader mencari edisi cadangan berdasarkan kategori, judul, dan nomor chapter. Identitas asli tetap dipakai untuk bookmark dan riwayat. Semua sumber ini memakai host Sanka yang sama, sehingga fallback antar-provider juga bergantung pada ketersediaan host tersebut.

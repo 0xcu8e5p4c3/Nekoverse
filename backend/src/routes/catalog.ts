@@ -102,7 +102,11 @@ async function sendDetail(req: Request, res: Response, next: NextFunction) {
   try {
     const type = typeSchema.parse(res.locals.category ?? req.params.type);
     const slug = z.string().min(1).max(200).regex(/^[^/\\?#]+$/).parse(req.params.slug);
-    res.json({ content: await getProvider(type).detail(slug) });
+    const provider = z.string().max(64).optional().parse(req.query.provider);
+    const content = type === "anime" || type === "donghua"
+      ? await getProvider(type).detail(slug)
+      : await comicProviders[type].detail(slug, provider);
+    res.json({ content });
   } catch (error) { next(error); }
 }
 

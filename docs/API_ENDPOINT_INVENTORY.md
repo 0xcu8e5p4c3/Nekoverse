@@ -33,8 +33,27 @@ Sumber rute adalah [dokumentasi publik Sanka Comic](https://www.sankavollerei.we
 
 | Provider | Endpoint GET | Function | Status | Response Structure |
 |---|---|---|---|---|
-| Sanka Comic | /comic/type/:type | Katalog per jenis | Untested | Adapter menerima daftar judul |
+| Sanka Comic | /comic/type/:type | Katalog per jenis | HTTP 200 (Manga, daftar kosong) | Adapter menerima daftar judul |
 | Sanka Comic | /comic/populer | Populer | Untested | Adapter menyaring daftar berdasarkan tipe eksplisit |
 | Sanka Comic | /comic/search?q=… | Search | Untested | Adapter menyaring daftar berdasarkan tipe eksplisit |
 | Sanka Comic | /comic/comic/:slug | Detail dan chapter | Untested | Adapter memerlukan tipe, judul, dan ID chapter |
 | Sanka Comic | /comic/chapter/:slug | Halaman chapter | Untested | Adapter menerima array URL atau objek gambar dari host yang diizinkan |
+
+## Provider cadangan dari comic-api.md
+
+Rute katalog, pencarian, detail, dan chapter di bawah memakai pola dari lampiran. Implementasi ada di `backend/src/providers/sanka/comic.sources.ts`. Respons produksi dan bentuk payload mayoritas sumber masih perlu diverifikasi.
+
+| Sumber | Cakupan adapter | Pemeriksaan produksi |
+|---|---|---|
+| Sanka Comic | Type, popular, search, detail, chapter | Type Manga HTTP 200 dengan daftar kosong |
+| BacaKomik | Type, popular, search, detail, chapter | Type Manga HTTP 403 |
+| Westmanga | Type, popular, search, detail, chapter | Belum diuji |
+| Komikindo / Kmkindo | Type, popular, search, detail, chapter | Belum diuji |
+| Softkomik | Type, search, detail, chapter berdasarkan ID angka | Belum diuji |
+| Mangakita | List, search, detail, chapter | Belum diuji |
+| Kiryuu | Latest, popular, search, detail, chapter | Belum diuji |
+| Shinigami | Latest, popular, search, detail, daftar chapter, read | Belum diuji |
+| Maid Comic | Latest, search, detail, chapter | Belum diuji |
+| Komikstation | List, popular, search, detail, chapter | Belum diuji, ditandai error di lampiran |
+
+Meganei didokumentasikan untuk batch tanpa endpoint gambar chapter. Mangasusuku ditandai 18+ dalam lampiran. Novel merupakan jenis konten tersendiri.

@@ -24,7 +24,8 @@ async function resolveChapter(req: Request, res: Response, next: NextFunction) {
     const type = typeSchema.parse(req.query.type ?? "manga");
     const slug = slugSchema.parse(req.params.slug ?? req.query.slug);
     const chapter = slugSchema.parse(req.params.chapterSlug ?? req.query.chapter);
-    res.json(await comicProviders[type].chapter(slug, chapter));
+    const provider = z.string().max(64).optional().parse(req.query.provider);
+    res.json(await comicProviders[type].chapter(slug, chapter, provider));
   } catch (error) { next(error); }
 }
 

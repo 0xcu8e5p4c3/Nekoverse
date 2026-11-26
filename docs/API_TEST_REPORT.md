@@ -19,3 +19,9 @@
 Rute aplikasi dan fixture telah diperiksa. Payload produksi Sanka, izin host gambar, playback media aktual, dan Telegram WebView masih memerlukan verifikasi.
 
 Uji Chromium headless dengan fixture lokal memverifikasi katalog manhwa, tautan chapter dari halaman detail, dan pesan saat gambar halaman berasal dari host yang tidak diizinkan.
+
+## Pemeriksaan sumber cadangan
+
+- Integrasi lokal menguji fallback katalog saat HTTP 200 berisi `status: false`, identitas dan penolakan kategori yang salah untuk detail provider cadangan, serta fallback chapter setelah respons utama HTTP 404. Gambar cadangan dipakai setelah satu kecocokan judul dan nomor chapter ditemukan.
+- Pemeriksaan langsung `/comic/type/manga` menerima HTTP 200 dengan array kosong. `/comic/bacakomik/only/manga` mengembalikan HTTP 403. Pengujian langsung dihentikan setelah penolakan tersebut. Pemutaran reader dengan gambar produksi belum terverifikasi.
+- Uji Chromium dengan fixture lokal memverifikasi tautan katalog dan detail membawa ID sumber cadangan, serta reader menampilkan pemberitahuan saat menggunakan sumber cadangan.

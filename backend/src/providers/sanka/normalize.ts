@@ -63,9 +63,9 @@ export function extractArray(payload: unknown): unknown[] {
 export function normalizeEpisode(item: unknown, index: number): NormalizedEpisode | null {
   const obj = asObject(item);
   if (!obj) return null;
-  const rawId = pick(obj, ["slug", "episode_slug", "chapter_slug", "chapterSlug", "id", "url", "link", "href"]);
+  const rawId = pick(obj, ["slug", "episode_slug", "chapter_slug", "chapterSlug", "chapter_id", "chapterId", "id", "url", "link", "href"]);
   const id = slugFrom(rawId);
-  const title = text(pick(obj, ["title", "name", "episode_title", "chapter_title", "judul"])) || `Episode ${index + 1}`;
+  const title = text(pick(obj, ["title", "name", "episode_title", "chapter_title", "chapterTitle", "judul"])) || `Episode ${index + 1}`;
   if (!id) return null;
   const num = Number(pick(obj, ["episode", "episode_number", "chapter_number", "chapterNumber", "number", "ep"]));
   return {
@@ -111,9 +111,9 @@ export function normalizeContent(item: unknown, provider: string, type: ContentT
   if (!obj) return null;
 
   const infoObj = asObject(obj.info) || asObject(obj.metadata);
-  const rawId = pick(obj, ["anime_slug", "donghua_slug", "comic_slug", "slug", "id", "url", "link", "href", "permalink"]);
+  const rawId = pick(obj, ["anime_slug", "donghua_slug", "comic_slug", "slug", "manga_id", "comic_id", "id", "url", "link", "href", "permalink"]);
   const providerId = slugFrom(rawId) || fallbackSlug;
-  const title = (text(pick(obj, ["anime_title", "donghua_title", "comic_title", "title", "name", "judul", "post_title"])) || "").replace(/\s+/g, " ").trim();
+  const title = (text(pick(obj, ["anime_title", "donghua_title", "comic_title", "manga_title", "title", "name", "judul", "post_title"])) || "").replace(/\s+/g, " ").trim();
   if (!title || !providerId) return null;
   const episodeItems = pick(obj, ["episodes", "episode_list", "episodeList", "daftar_episode", "chapters", "chapter_list", "chapterList"]);
   const episodes = Array.isArray(episodeItems)
