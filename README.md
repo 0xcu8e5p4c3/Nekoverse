@@ -7,7 +7,7 @@ Telegram Bot + Telegram Mini App untuk katalog anime/donghua dan uji coba pemuta
 - **Anime provider:** Animekompi (endpoint sesuai `API_REFERENCE.md` yang diberikan).
 - **Donghua provider:** Donghub (endpoint sesuai `API_REFERENCE.md` yang diberikan).
 - **Streaming:** resolver generik untuk MP4, HLS, iframe, external page, dan API endpoint. Jenis sumber aktual harus diverifikasi dari respons API.
-- **Comic:** UI reader dan backend contract placeholder tersedia. Endpoint Comic API belum diaktifkan karena file `API_REFERENCE.md` yang tersedia hanya berisi Anime API. Tidak ada endpoint komik yang ditebak.
+- **Komik:** Adapter katalog dan reader Manga, Manhwa, dan Manhua memakai rute yang tercantum pada dokumentasi publik Sanka Comic. Aktivasi memerlukan konfigurasi host gambar yang diizinkan.
 - **Fallback providers:** Otakudesu dan Samehadaku sudah dipilih sebagai kandidat tahap berikutnya, tetapi adapter-nya belum dibuat/diaktifkan pada starter MVP ini.
 - **Supabase:** skema SQL disediakan. Tanpa kredensial Supabase, aplikasi tetap bisa dipakai untuk uji UI/katalog, tetapi bookmark dan riwayat tidak persisten.
 - **Telegram auth:** validasi `initData` aktif. Bypass hanya untuk local development dan harus dimatikan di production.
@@ -103,8 +103,10 @@ Short name perlu dibuat/dikonfigurasi di BotFather. Jika belum ada, bot tetap me
 - `GET /api/catalog/:type/detail/:slug`
 - `GET /api/episodes/:type/:slug`
 - `GET /api/episodes/:type/:slug/mirrors`
-- `GET /api/comics/status` (menjelaskan status integrasi Comic API)
-- `GET /api/comics/:slug/chapter/:chapterSlug` (501 sampai endpoint resmi didokumentasikan)
+- `GET /api/comics/status` (status aktivasi Comic API)
+- `GET /api/media/video/resolve?type=anime&slug=...` (menggabungkan episode dan mirror)
+- `GET /api/media/comic/resolve?type=manhwa&slug=...&chapter=...` (halaman chapter dari host yang diizinkan)
+- `GET /api/comics/:slug/chapter/:chapterSlug?type=manhwa` (rute kompatibilitas)
 - `POST /api/auth/telegram`
 - `GET/POST/DELETE /api/user/bookmarks`
 - `GET/POST /api/user/history`
@@ -141,3 +143,10 @@ Jangan menganggap URL embed otomatis bisa diputar di Telegram WebView. Hanya ifr
 10. Uji Android, iOS, dan Telegram Desktop.
 
 Ini adalah starter MVP yang dapat dijalankan, bukan klaim bahwa semua endpoint atau semua sumber streaming sudah tervalidasi live.
+
+
+### Aktivasi komik
+
+Isi `SANKA_COMIC_IMAGE_HOSTS` dengan hostname HTTPS yang telah ditinjau dan diizinkan untuk penyajian gambar chapter. Katalog komik aktif saat daftar host tersedia. Reader memuat URL langsung dari host sumber. Supabase menyimpan metadata bookmark dan progres baca.
+
+Jalankan uji integrasi lokal dengan `npm run build && node --test backend/test/media.integration.cjs`. Skenario ini menggunakan fixture HTTP lokal.

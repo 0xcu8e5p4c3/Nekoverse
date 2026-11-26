@@ -2,18 +2,22 @@ import { useState } from "react";
 
 interface SmartImageProps {
   src?: string;
+  alternatives?: string[];
   alt: string;
   className?: string;
   showRetry?: boolean;
 }
 
 export default function SmartImage(props: SmartImageProps) {
-  return <Cover key={props.src} {...props} />;
+  const sources = [...new Set([props.src, ...(props.alternatives ?? [])].filter((url): url is string => Boolean(url)))];
+  return <Cover key={JSON.stringify(sources)} {...props} sources={sources} />;
 }
 
-function Cover({ src, alt, className = "", showRetry = false }: SmartImageProps) {
+function Cover({ sources, alt, className = "", showRetry = false }: SmartImageProps & { sources: string[] }) {
   const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [index, setIndex] = useState(0);
+  const src = sources[index];
 
   if (!src || status === "error") {
     return (
@@ -34,13 +38,19 @@ function Cover({ src, alt, className = "", showRetry = false }: SmartImageProps)
   return <div className={`smart-image ${className}`}>
     {status === "loading" && <div className="poster-loading" aria-hidden="true" />}
     <img
-      key={attempt}
+      key={`${index}:${attempt}`}
       src={src}
       alt={alt}
       loading="lazy"
       decoding="async"
       onLoad={() => setStatus("loaded")}
-      onError={() => attempt === 0 ? setAttempt(1) : setStatus("error")}
+      onError={() => {
+        if (index + 1 < sources.length) {
+          setIndex(index + 1);
+          setStatus("loading");
+        } else if (attempt === 0) setAttempt(1);
+        else setStatus("error");
+      }}
       style={{ opacity: status === "loading" ? 0 : 1 }}
     />
   </div>;

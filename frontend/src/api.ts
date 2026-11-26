@@ -1,4 +1,4 @@
-import type { Content, ContentType, MediaSource } from "./types";
+import type { Content, ContentType, Episode, MediaSource } from "./types";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "";
 
@@ -26,14 +26,22 @@ export const api = {
   search: (type: ContentType, query: string) => request<{ items: Content[] }>(`/api/catalog/search?type=${type}&query=${encodeURIComponent(query)}`),
   detail: (type: ContentType, slug: string) => request<{ content: Content }>(`/api/catalog/${type}/detail/${encodeURIComponent(slug)}`),
   episode: (type: ContentType, slug: string) => request<{ episode: { title: string; sources: MediaSource[]; previousEpisode?: string; nextEpisode?: string } }>(`/api/episodes/${type}/${encodeURIComponent(slug)}`),
+  resolveVideo: (type: ContentType, slug: string) => request<{
+    episode: { title: string; sources: MediaSource[]; previousEpisode?: string; nextEpisode?: string };
+    unavailable: string[];
+  }>(`/api/media/video/resolve?${new URLSearchParams({ type, slug })}`),
   mirrors: (type: ContentType, slug: string) => request<{ sources: MediaSource[] }>(`/api/episodes/${type}/${encodeURIComponent(slug)}/mirrors`),
+  comicChapter: (type: ContentType, slug: string, chapter: string) => request<{
+    content: Content; chapter: Episode; pages: Array<string | null>;
+  }>(`/api/media/comic/resolve?${new URLSearchParams({ type, slug, chapter })}`),
+  popular: (type: ContentType, page = 1) => request<{ items: Content[] }>(`/api/${type}/popular?page=${page}`),
   comicStatus: () => request<{ enabled: boolean; reason: string }>("/api/comics/status"),
   providerStatus: () => request<{ providers: Array<{ type: string; provider: string; available: boolean; reason?: string }> }>("/api/catalog/provider-status"),
   auth: () => request<{ user: { telegramId: number; firstName?: string } }>("/api/auth/telegram", { method: "POST", body: JSON.stringify({}) }),
   bookmarks: () => request<{ items: any[] }>("/api/user/bookmarks"),
   addBookmark: (body: any) => request("/api/user/bookmarks", { method: "POST", body: JSON.stringify(body) }),
-  deleteBookmark: (provider: string, contentId: string) =>
-    request<{ ok: boolean }>(`/api/user/bookmarks?provider=${encodeURIComponent(provider)}&contentId=${encodeURIComponent(contentId)}`, { method: "DELETE" }),
+  deleteBookmark: (provider: string, contentId: string, contentType: ContentType) =>
+    request<{ ok: boolean }>(`/api/user/bookmarks?${new URLSearchParams({ provider, contentId, contentType })}`, { method: "DELETE" }),
   history: () => request<{ watch: any[]; read: any[] }>("/api/user/history"),
   saveWatchProgress: (body: any) => request("/api/user/history/watch", { method: "POST", body: JSON.stringify(body) }),
   saveReadProgress: (body: any) => request("/api/user/history/read", { method: "POST", body: JSON.stringify(body) }),

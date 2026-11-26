@@ -8,6 +8,7 @@ import type { ContentType } from "../types";
 export default function Detail() {
   const { type = "anime", slug = "" } = useParams();
   const contentType = type as ContentType;
+  const comic = ["manga", "manhwa", "manhua"].includes(type);
   const query = useQuery({ queryKey: ["detail", contentType, slug], queryFn: () => api.detail(contentType, slug) });
   const content = query.data?.content;
   const [bookmarkMsg, setBookmarkMsg] = useState("");
@@ -38,7 +39,7 @@ export default function Detail() {
 
   return <div className="page">
     <div className="detail-top">
-      <div className="detail-poster"><SmartImage src={content.cover} alt={content.title} showRetry /></div>
+      <div className="detail-poster"><SmartImage src={content.cover} alternatives={content.coverAlternatives} alt={content.title} showRetry /></div>
       <div className="detail-info">
         <div className="eyebrow">{content.type} · {content.provider}</div>
         <h1>{content.title}</h1>
@@ -53,10 +54,10 @@ export default function Detail() {
       <div className="chips">{content.genres.map(g => <span key={g}>{g}</span>)}</div>
     </section>
     <section className="section">
-      <div className="section-heading"><h2>Episodes</h2><span>{content.episodes.length}</span></div>
-      {content.episodes.length === 0 && <p className="muted">Daftar episode tidak ditemukan pada field yang dikenali. Periksa payload detail provider.</p>}
+      <div className="section-heading"><h2>{comic ? "Chapter" : "Episode"}</h2><span>{content.episodes.length}</span></div>
+      {content.episodes.length === 0 && <p className="muted">Daftar {comic ? "chapter" : "episode"} belum tersedia.</p>}
       <div className="episode-list">
-        {content.episodes.map((episode, i) => <Link key={episode.id} to={`/watch/${content.type}/${encodeURIComponent(episode.providerEpisodeId)}?content=${encodeURIComponent(content.providerId)}&title=${encodeURIComponent(content.title)}` } className="episode-row">
+        {content.episodes.map((episode, i) => <Link key={episode.id} to={comic ? `/read/${content.type}/${encodeURIComponent(content.providerId)}/${encodeURIComponent(episode.providerEpisodeId)}` : `/watch/${content.type}/${encodeURIComponent(episode.providerEpisodeId)}?content=${encodeURIComponent(content.providerId)}&title=${encodeURIComponent(content.title)}` } className="episode-row">
           <span className="episode-number">{episode.episodeNumber || i + 1}</span>
           <span>{episode.title}</span>
           <span className="episode-arrow">›</span>

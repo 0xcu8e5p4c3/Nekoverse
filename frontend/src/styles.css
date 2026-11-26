@@ -115,3 +115,4 @@ p { line-height:1.55; }
 .smart-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .smart-image .poster-loading { position: absolute; inset: 0; }
 .poster-empty span { padding: 0.35rem; text-align: center; overflow-wrap: anywhere; }
+.comic-page { min-height: 180px; }

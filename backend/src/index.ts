@@ -6,8 +6,8 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { config } from "./config";
 import { catalogRouter, categoryRouter, providerRouter } from "./routes/catalog";
-import { episodeRouter } from "./routes/episodes";
-import { comicRouter } from "./routes/comics";
+import { episodeRouter, videoResolverRouter } from "./routes/episodes";
+import { comicRouter, comicResolverRouter } from "./routes/comics";
 import { userRouter } from "./routes/user";
 import { diagnosticsRouter } from "./routes/diagnostics";
 import { adminRouter } from "./routes/admin";
@@ -48,7 +48,9 @@ for (const type of ["anime", "donghua", "manga", "manhwa", "manhua"] as const) {
   app.use(`/api/${type}`, categoryRouter(type));
 }
 app.use("/api/episodes", episodeRouter);
+app.use("/api/media/video", videoResolverRouter);
 app.use("/api/comics", comicRouter);
+app.use("/api/media/comic", comicResolverRouter);
 app.use("/api/user", userRouter);
 app.use("/api/diagnostics", diagnosticsRouter);
 app.use("/api/providers/diagnostics", diagnosticsRouter);
@@ -82,9 +84,9 @@ if (fs.existsSync(frontendDist)) {
 
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error("Request error:", err);
-  const status = err?.statusCode === 501 ? 501 : err?.name === "ZodError" ? 400 : 502;
+  const status = [404, 501].includes(err?.statusCode) ? err.statusCode : err?.name === "ZodError" ? 400 : 502;
   res.status(status).json({
-    error: status === 501
+    error: status === 501 || status === 404
       ? String(err?.message || "Provider integration is not available yet.")
       : status === 400
         ? "Invalid request parameters."
@@ -96,7 +98,10 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 const bot = createTelegramBot();
 
 async function start() {
-  app.listen(config.PORT, () => console.log(`NekoVerse server listening on ${config.PORT}`));
+  const server = app.listen(config.PORT, () => {
+    const address = server.address();
+    console.log(`NekoVerse server listening on ${typeof address === "object" ? address?.port : address}`);
+  });
 
   if (bot) {
     try {

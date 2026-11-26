@@ -79,9 +79,6 @@ export default function Komik({ initialType = "manga" }: { initialType?: ComicCo
             {providerInfo?.reason || `Integrasi API untuk ${activeLabel} sedang menunggu dokumentasi endpoint resmi.`}
             {" "}Data {activeLabel} dipisahkan dari kategori komik lainnya.
           </p>
-          <Link to="/read-demo" className="secondary-button">
-            Lihat Demo Comic Reader
-          </Link>
         </div>
       ) : (
         <>

@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import VideoPlayer from "../components/VideoPlayer";
-import type { ContentType, MediaSource } from "../types";
+import type { ContentType } from "../types";
 
 export default function Watch() {
   const { type = "anime", slug = "" } = useParams();
@@ -11,20 +11,12 @@ export default function Watch() {
   const contentId = searchParams.get("content") || slug;
   const contentTitle = searchParams.get("title") || undefined;
   const contentType = type as ContentType;
-  const episodeQuery = useQuery({ queryKey: ["episode", contentType, slug], queryFn: () => api.episode(contentType, slug) });
-  const mirrorsQuery = useQuery({
-    queryKey: ["mirrors", contentType, slug],
-    queryFn: () => api.mirrors(contentType, slug),
-    enabled: contentType === "anime"
+  const episodeQuery = useQuery({
+    queryKey: ["video", contentType, slug],
+    queryFn: () => api.resolveVideo(contentType, slug),
+    retry: false
   });
-
-  const sources = useMemo(() => {
-    const primary = episodeQuery.data?.episode.sources || [];
-    const mirrors = mirrorsQuery.data?.sources || [];
-    const unique = new Map<string, MediaSource>();
-    [...primary, ...mirrors].forEach(source => unique.set(source.id, source));
-    return [...unique.values()];
-  }, [episodeQuery.data, mirrorsQuery.data]);
+  const sources = episodeQuery.data?.episode.sources ?? [];
 
   const [selectedId, setSelectedId] = useState("");
   const selected = sources.find(s => s.id === selectedId) || sources.find(s => s.playable) || sources[0];
@@ -53,6 +45,8 @@ export default function Watch() {
         <button className="secondary-button" onClick={() => episodeQuery.refetch()}>Coba lagi</button>
       </div>
     )}
+    {episodeQuery.data?.unavailable.includes("mirrors") && <p className="muted">Server cadangan sedang tidak tersedia.</p>}
+    {episodeQuery.data?.unavailable.includes("episode") && <p className="muted">Detail episode gagal dimuat. Server cadangan masih tersedia.</p>}
     <VideoPlayer source={selected} onProgress={saveProgress}/>
     {(episodeQuery.data?.episode.previousEpisode || episodeQuery.data?.episode.nextEpisode) && (
       <div className="episode-nav">

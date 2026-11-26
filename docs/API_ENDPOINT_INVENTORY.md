@@ -26,3 +26,15 @@ Rute berikut berasal dari `docs/API_DECISIONS.md` dan adapter pada commit awal `
 Dokumentasi publik [Sanka Comic](https://www.sankavollerei.web.id/comic) mencantumkan antara lain `/comic/homepage`, `/comic/comic/:slug`, `/comic/chapter/:slug`, `/comic/chapter/:slug/navigation`, dan `/comic/type/:type`. Semuanya masih Untested. Bentuk respons dan izin penyajian gambar chapter belum diverifikasi.
 
 Kuramanime berstatus Disabled sesuai rencana. Inventaris lengkap untuk provider lainnya memerlukan `API_REFERENCE.md`, `API.html`, atau akses ke [dokumentasi anime Sanka](https://www.sankavollerei.web.id/anime).
+
+## Rute komik yang dipakai adapter
+
+Sumber rute adalah [dokumentasi publik Sanka Comic](https://www.sankavollerei.web.id/comic). Status mengacu pada upstream produksi. Fixture lokal hanya menguji kontrak adapter.
+
+| Provider | Endpoint GET | Function | Status | Response Structure |
+|---|---|---|---|---|
+| Sanka Comic | /comic/type/:type | Katalog per jenis | Untested | Adapter menerima daftar judul |
+| Sanka Comic | /comic/populer | Populer | Untested | Adapter menyaring daftar berdasarkan tipe eksplisit |
+| Sanka Comic | /comic/search?q=… | Search | Untested | Adapter menyaring daftar berdasarkan tipe eksplisit |
+| Sanka Comic | /comic/comic/:slug | Detail dan chapter | Untested | Adapter memerlukan tipe, judul, dan ID chapter |
+| Sanka Comic | /comic/chapter/:slug | Halaman chapter | Untested | Adapter menerima array URL atau objek gambar dari host yang diizinkan |

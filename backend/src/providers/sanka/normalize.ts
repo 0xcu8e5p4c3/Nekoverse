@@ -21,11 +21,13 @@ function text(value: unknown): string | undefined {
 }
 
 function slugFrom(value: unknown): string {
+  const reference = asObject(value);
+  if (reference) value = pick(reference, ["slug", "episode_slug", "id", "url", "href"]);
   const raw = text(value) || "";
   if (!raw) return "";
   try {
-    if (raw.startsWith("http://") || raw.startsWith("https://")) {
-      const parts = new URL(raw).pathname.split("/").filter(Boolean);
+    if (/^https?:\/\//i.test(raw) || raw.startsWith("/")) {
+      const parts = new URL(raw, "https://unused.invalid").pathname.split("/").filter(Boolean);
       return parts[parts.length - 1] || raw;
     }
   } catch {}
@@ -49,7 +51,7 @@ export function extractArray(payload: unknown): unknown[] {
   if (Array.isArray(unwrapped)) return unwrapped;
   const obj = asObject(unwrapped);
   if (!obj) return [];
-  for (const key of ["items", "results", "anime", "donghua", "list", "content", "latest", "popular", "episodes", "chapters"]) {
+  for (const key of ["items", "results", "anime", "donghua", "list", "content", "latest", "popular", "comics", "manga", "episodes", "chapters"]) {
     if (Array.isArray(obj[key])) return obj[key];
   }
   for (const value of Object.values(obj)) {
@@ -61,11 +63,11 @@ export function extractArray(payload: unknown): unknown[] {
 export function normalizeEpisode(item: unknown, index: number): NormalizedEpisode | null {
   const obj = asObject(item);
   if (!obj) return null;
-  const rawId = pick(obj, ["slug", "episode_slug", "id", "url", "link", "href"]);
+  const rawId = pick(obj, ["slug", "episode_slug", "chapter_slug", "chapterSlug", "id", "url", "link", "href"]);
   const id = slugFrom(rawId);
-  const title = text(pick(obj, ["title", "name", "episode_title", "judul"])) || `Episode ${index + 1}`;
+  const title = text(pick(obj, ["title", "name", "episode_title", "chapter_title", "judul"])) || `Episode ${index + 1}`;
   if (!id) return null;
-  const num = Number(pick(obj, ["episode", "episode_number", "number", "ep"]));
+  const num = Number(pick(obj, ["episode", "episode_number", "chapter_number", "chapterNumber", "number", "ep"]));
   return {
     id,
     providerEpisodeId: id,
@@ -90,17 +92,18 @@ export function normalizeImageUrl(value: unknown, sourceUrl?: string): string | 
   }
 }
 
-function findCover(obj: Record<string, unknown>, sourceUrl?: string) {
+function findCovers(obj: Record<string, unknown>, sourceUrl?: string) {
   const fields = ["cover", "poster", "thumbnail", "image", "img", "thumb", "cover_url", "poster_url", "banner"];
   const containers = [obj, asObject(obj.images), asObject(obj.info), asObject(obj.metadata)];
+  const covers = new Set<string>();
   for (const container of containers) {
     if (!container) continue;
     for (const field of fields) {
       const url = normalizeImageUrl(container[field], sourceUrl);
-      if (url) return url;
+      if (url) covers.add(url);
     }
   }
-  return undefined;
+  return [...covers];
 }
 
 export function normalizeContent(item: unknown, provider: string, type: ContentType, fallbackSlug?: string): NormalizedContent | null {
@@ -108,11 +111,11 @@ export function normalizeContent(item: unknown, provider: string, type: ContentT
   if (!obj) return null;
 
   const infoObj = asObject(obj.info) || asObject(obj.metadata);
-  const rawId = pick(obj, ["anime_slug", "donghua_slug", "slug", "id", "url", "link", "href", "permalink"]);
+  const rawId = pick(obj, ["anime_slug", "donghua_slug", "comic_slug", "slug", "id", "url", "link", "href", "permalink"]);
   const providerId = slugFrom(rawId) || fallbackSlug;
-  const title = (text(pick(obj, ["anime_title", "donghua_title", "title", "name", "judul", "post_title"])) || "").replace(/\s+/g, " ").trim();
+  const title = (text(pick(obj, ["anime_title", "donghua_title", "comic_title", "title", "name", "judul", "post_title"])) || "").replace(/\s+/g, " ").trim();
   if (!title || !providerId) return null;
-  const episodeItems = pick(obj, ["episodes", "episode_list", "episodeList", "daftar_episode"]);
+  const episodeItems = pick(obj, ["episodes", "episode_list", "episodeList", "daftar_episode", "chapters", "chapter_list", "chapterList"]);
   const episodes = Array.isArray(episodeItems)
     ? episodeItems.map((ep, i) => normalizeEpisode(ep, i)).filter((ep): ep is NormalizedEpisode => Boolean(ep))
     : [];
@@ -123,7 +126,7 @@ export function normalizeContent(item: unknown, provider: string, type: ContentT
     : typeof genresRaw === "string" ? genresRaw.split(",").map(v => v.trim()).filter(Boolean) : [];
 
   const sourceUrl = normalizeImageUrl(pick(obj, ["source_url", "url", "link", "href", "permalink"]));
-  const cover = findCover(obj, sourceUrl);
+  const [cover, ...coverAlternatives] = findCovers(obj, sourceUrl);
   const status = text(pick(obj, ["status", "anime_status", "release_status"])) || (infoObj ? text(pick(infoObj, ["status", "release_status"])) : undefined);
 
   return {
@@ -133,6 +136,8 @@ export function normalizeContent(item: unknown, provider: string, type: ContentT
     type,
     title,
     cover,
+    coverAlternatives,
+    sourceUrl,
     synopsis: text(pick(obj, ["synopsis", "description", "desc", "sinopsis"])),
     status,
     genres,
@@ -147,87 +152,70 @@ export function normalizeContentList(payload: unknown, provider: string, type: C
     .filter((item): item is NormalizedContent => Boolean(item));
 }
 
-function hostAllowed(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return !parsed.username && !parsed.password && !parsed.port && allowedEmbedHosts.includes(parsed.hostname);
-  } catch {
-    return false;
-  }
-}
-
-function classifyUrl(url: string, hint: string): MediaSource["type"] {
-  const lower = `${url} ${hint}`.toLowerCase();
-  if (url.startsWith("/") && !url.startsWith("//")) return "api_endpoint";
-  if (/\.m3u8(?:$|\?)/i.test(url) || lower.includes("hls")) return "hls";
-  if (/\.(mp4|m4v)(?:$|\?)/i.test(url) || lower.includes("direct mp4")) return "mp4";
-  if (lower.includes("iframe") || lower.includes("embed")) return "iframe";
+function classifySource(url: URL, hint: string, mime: string): MediaSource["type"] {
+  if (/download|batch/i.test(hint)) return "download";
+  if (mime === "video/mp4") return "mp4";
+  if (["application/vnd.apple.mpegurl", "application/x-mpegurl"].includes(mime)) return "hls";
+  if (/iframe|embed/i.test(hint)) return "iframe";
+  if (/\.m3u8$/i.test(url.pathname)) return "hls";
+  if (/\.(mp4|m4v)$/i.test(url.pathname)) return "mp4";
   return "external_page";
 }
 
+const mediaKey = /^(?:urls?|src|file|link|embed(?:_url)?|iframe(?:_url)?|stream(?:ing)?(?:_?url)?|video(?:_?url)?|hls|mp4|mirror(?:_?url)?|download(?:_?url)?)$/i;
+const mediaGroup = /^(?:(?:stream(?:ing)?|video|download|embed|iframe|mirror|server|source|playlist|hls|mp4)(?:s|_?links?|_?sources?|_?servers?|_?data|_?list)?|\d{3,4}p)$/i;
+
 export function extractMediaSources(payload: unknown): MediaSource[] {
-  const found = new Map<string, MediaSource>();
-  const visited = new Set<unknown>();
+  const sources = new Map<string, MediaSource>();
 
-  const walk = (value: unknown, hint = "", depth = 0) => {
-    if (depth > 8 || value === null || value === undefined || visited.has(value)) return;
-    if (typeof value === "object") visited.add(value);
+  function add(value: string, hint: string, metadata: Record<string, unknown>) {
+    const raw = value.trim();
+    const relative = /^\/(?![\/\\])/.test(raw);
+    const normalized = relative ? raw : normalizeImageUrl(raw);
+    if (!normalized) return;
+    const parsed = new URL(normalized, "https://unused.invalid");
+    if (/\.(?:jpe?g|png|webp|gif|svg|avif)$/i.test(parsed.pathname)) return;
+    const mime = (text(pick(metadata, ["mime", "mimeType", "contentType", "type"])) ?? "").toLowerCase().split(";")[0].trim();
+    const type = relative ? "api_endpoint" : classifySource(parsed, hint, mime);
+    const allowed = type !== "iframe" || (!parsed.port && allowedEmbedHosts.includes(parsed.hostname));
+    const id = `${type}:${normalized}`;
+    if (sources.has(id)) return;
+    sources.set(id, {
+      id,
+      type,
+      url: normalized,
+      serverName: text(pick(metadata, ["server", "server_name", "name", "label"])) || `Server ${sources.size + 1}`,
+      quality: text(pick(metadata, ["quality", "resolution", "label_quality"])) || hint.match(/\b\d{3,4}p\b/i)?.[0],
+      allowed,
+      playable: allowed && (type === "mp4" || type === "hls" || type === "iframe")
+    });
+  }
 
-    if (Array.isArray(value)) {
-      value.forEach((entry, i) => walk(entry, `${hint} ${i}`, depth + 1));
+  function walk(value: unknown, hint: string, mediaContext: boolean, depth: number) {
+    if (depth > 8 || sources.size >= 100) return;
+    if (typeof value === "string") {
+      if (mediaContext) add(value, hint, {});
       return;
     }
-
+    if (Array.isArray(value)) {
+      value.forEach(entry => walk(entry, hint, mediaContext, depth + 1));
+      return;
+    }
     const obj = asObject(value);
     if (!obj) return;
-
-    const urlValue = pick(obj, ["url", "src", "file", "link", "embed", "iframe", "stream_url", "video_url"]);
-    const url = text(urlValue);
-    if (url && (normalizeImageUrl(url) || (url.startsWith("/") && !url.startsWith("//")))) {
-      const objectHint = `${hint} ${Object.keys(obj).join(" ")}`;
-      const type = classifyUrl(url, objectHint);
-      const serverName = text(pick(obj, ["server", "server_name", "name", "label", "title"])) || `Server ${found.size + 1}`;
-      const quality = text(pick(obj, ["quality", "resolution", "label_quality"]));
-      const allowed = type !== "iframe" || hostAllowed(url);
-      const playable = (type === "mp4" || type === "hls") && url.startsWith("https://")
-        || type === "iframe" && allowed && url.startsWith("https://");
-      const key = `${type}:${url}`;
-      found.set(key, {
-        id: key,
-        serverName,
-        type,
-        url,
-        quality,
-        allowed,
-        playable
-      });
-    }
-
     for (const [key, child] of Object.entries(obj)) {
-      if (typeof child === "string" && (normalizeImageUrl(child) || (child.startsWith("/") && !child.startsWith("//")))) {
-        const type = classifyUrl(child, `${hint} ${key}`);
-        if (/\.(jpg|jpeg|png|webp|gif)(?:$|\?)/i.test(child)) continue;
-        const allowed = type !== "iframe" || hostAllowed(child);
-        const playable = (type === "mp4" || type === "hls") && child.startsWith("https://")
-          || type === "iframe" && allowed && child.startsWith("https://");
-        const k = `${type}:${child}`;
-        if (found.has(k)) continue;
-        found.set(k, {
-          id: k,
-          serverName: key,
-          type,
-          url: child,
-          allowed,
-          playable
-        });
-      } else if (child && typeof child === "object") {
-        walk(child, `${hint} ${key}`, depth + 1);
+      if (sources.size >= 100) break;
+      const recognized = mediaKey.test(key) || mediaGroup.test(key);
+      if (typeof child === "string") {
+        if (recognized) add(child, `${hint} ${key}`, obj);
+      } else if (recognized || mediaContext) {
+        walk(child, `${hint} ${key}`, true, depth + 1);
       }
     }
-  };
+  }
 
-  walk(unwrapPayload(payload));
-  return [...found.values()];
+  walk(unwrapPayload(payload), "", false, 0);
+  return [...sources.values()];
 }
 
 export function normalizeDetail(payload: unknown, provider: string, type: ContentType, fallbackSlug?: string): NormalizedContent {

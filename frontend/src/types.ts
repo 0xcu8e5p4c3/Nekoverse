@@ -17,6 +17,8 @@ export interface Content {
   type: ContentType;
   title: string;
   cover?: string;
+  coverAlternatives?: string[];
+  sourceUrl?: string;
   synopsis?: string;
   status?: string;
   genres: string[];
@@ -26,7 +28,7 @@ export interface Content {
 export interface MediaSource {
   id: string;
   serverName: string;
-  type: "mp4" | "hls" | "iframe" | "api_endpoint" | "external_page";
+  type: "mp4" | "hls" | "iframe" | "api_endpoint" | "external_page" | "download";
   url: string;
   quality?: string;
   allowed: boolean;

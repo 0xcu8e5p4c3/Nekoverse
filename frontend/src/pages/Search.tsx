@@ -32,10 +32,15 @@ export default function Search() {
     }
   }, [initialQuery]);
 
+  useEffect(() => setType(validInitialType), [validInitialType]);
+
+  const providers = useQuery({ queryKey: ["provider-status"], queryFn: api.providerStatus, enabled: isComic(type) });
+  const unavailable = isComic(type) && !providers.data?.providers.some(provider => provider.type === type && provider.available);
+
   const result = useQuery({
     queryKey: ["search", type, submitted],
     queryFn: () => api.search(type, submitted),
-    enabled: submitted.length > 0 && !isComic(type)
+    enabled: submitted.length > 0 && !unavailable
   });
 
   return (
@@ -53,9 +58,9 @@ export default function Search() {
         ))}
       </div>
 
-      {isComic(type) ? (
+      {unavailable ? (
         <div className="notice">
-          Pencarian untuk kategori <strong>{type}</strong> belum tersedia karena API provider komik belum terintegrasi.
+          {providers.isPending ? "Memeriksa provider..." : providers.error?.message || `Pencarian ${type} belum tersedia.`}
         </div>
       ) : (
         <>

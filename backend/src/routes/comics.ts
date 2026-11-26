@@ -1,28 +1,32 @@
-import { Router } from "express";
+import { NextFunction, Request, Response, Router } from "express";
+import { z } from "zod";
+import { comicProviders, providerAvailability } from "../providers/sanka";
+import { comicEnabled } from "../providers/sanka/comic.adapter";
 
 export const comicRouter = Router();
+export const comicResolverRouter = Router();
+const slugSchema = z.string().min(1).max(200).regex(/^(?!\.{1,2}$)[\p{L}\p{N}_.\-]+$/u);
+const typeSchema = z.enum(["manga", "manhwa", "manhua"]);
 
-// Comic API endpoints were not included in the uploaded API_REFERENCE.md.
-// Keep the contract explicit rather than inventing provider routes.
 comicRouter.get("/status", (_req, res) => {
-  res.status(200).json({
-    enabled: false,
-    provider: "sanka-comic",
-    reason: "Comic API endpoint reference and response samples are required before integration."
-  });
+  res.json({ enabled: comicEnabled, provider: "sanka-comic",
+    reason: comicEnabled ? undefined : "Host gambar komik yang diizinkan belum dikonfigurasi." });
 });
 
 comicRouter.get("/provider-status", (_req, res) => {
-  res.status(200).json({
-    manga: { enabled: false, reason: "Manga API endpoint belum terdokumentasi." },
-    manhwa: { enabled: false, reason: "Manhwa API endpoint belum terdokumentasi." },
-    manhua: { enabled: false, reason: "Manhua API endpoint belum terdokumentasi." }
-  });
+  res.json(Object.fromEntries(providerAvailability.slice(2).map(provider => [
+    provider.type, { enabled: provider.available, reason: provider.reason }
+  ])));
 });
 
-comicRouter.get("/:slug/chapter/:chapterSlug", (_req, res) => {
-  res.status(501).json({
-    error: "Comic reader integration is not configured.",
-    required: "Provide the Comic API reference for comic detail, chapter list, chapter detail, and image sources."
-  });
-});
+async function resolveChapter(req: Request, res: Response, next: NextFunction) {
+  try {
+    const type = typeSchema.parse(req.query.type ?? "manga");
+    const slug = slugSchema.parse(req.params.slug ?? req.query.slug);
+    const chapter = slugSchema.parse(req.params.chapterSlug ?? req.query.chapter);
+    res.json(await comicProviders[type].chapter(slug, chapter));
+  } catch (error) { next(error); }
+}
+
+comicResolverRouter.get("/resolve", resolveChapter);
+comicRouter.get("/:slug/chapter/:chapterSlug", resolveChapter);

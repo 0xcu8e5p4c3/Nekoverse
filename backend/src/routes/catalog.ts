@@ -1,26 +1,18 @@
 import { NextFunction, Request, Response, Router } from "express";
 import { z } from "zod";
 import { getDiagnostics } from "../diagnostics/tracker";
-import { animekompi, donghub, getProvider } from "../providers/sanka";
+import { animekompi, comicProviders, donghub, getProvider, providerAvailability } from "../providers/sanka";
 
 export const catalogRouter = Router();
 export const providerRouter = Router();
 
 const typeSchema = z.enum(["anime", "donghua", "manga", "manhwa", "manhua"]);
 
-const providers = [
-  { type: "anime", provider: "animekompi", available: true },
-  { type: "donghua", provider: "donghub", available: true },
-  { type: "manga", provider: "manga", available: false, reason: "Provider belum terhubung" },
-  { type: "manhwa", provider: "manhwa", available: false, reason: "Provider belum terhubung" },
-  { type: "manhua", provider: "manhua", available: false, reason: "Provider belum terhubung" }
-];
-
-providerRouter.get("/", (_req, res) => res.json({ providers }));
+providerRouter.get("/", (_req, res) => res.json({ providers: providerAvailability }));
 providerRouter.get("/health", (_req, res) => {
   const { summary } = getDiagnostics();
-  res.json({ providers: providers.map(provider => {
-    const records = summary.filter(record => record.provider === provider.provider);
+  res.json({ providers: providerAvailability.map(provider => {
+    const records = summary.filter(record => record.provider === provider.provider || (provider.provider.startsWith("sanka-") && record.provider === "comic"));
     const latest = records.reduce<(typeof records)[number] | undefined>(
       (last, record) => !last || record.timestamp > last.timestamp ? record : last, undefined
     );
@@ -28,14 +20,15 @@ providerRouter.get("/health", (_req, res) => {
   }) });
 });
 
-catalogRouter.get("/provider-status", (_req, res) => res.json({ providers }));
+catalogRouter.get("/provider-status", (_req, res) => res.json({ providers: providerAvailability }));
 
 catalogRouter.get("/popular", async (req, res, next) => {
   try {
     const type = typeSchema.parse(res.locals.category ?? (req.query.type || "donghua"));
     const page = z.coerce.number().int().min(1).max(100).default(1).parse(req.query.page);
-    if (type !== "donghua") return res.json({ items: [], supported: false });
-    res.json({ items: await donghub.popular(page) });
+    if (type === "anime") return res.json({ items: [], supported: false });
+    const provider = type === "donghua" ? donghub : comicProviders[type];
+    res.json({ items: await provider.popular(page) });
   } catch (e) { next(e); }
 });
 

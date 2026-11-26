@@ -14,12 +14,16 @@ const isComicType = (type: ContentType) => type === "manga" || type === "manhwa"
 
 export default function CategoryCatalog({ type, title }: CategoryCatalogProps) {
   const [page, setPage] = useState(1);
+  const [mode, setMode] = useState<"home" | "latest" | "popular">("home");
   const comic = isComicType(type);
 
+  const status = useQuery({ queryKey: ["provider-status"], queryFn: api.providerStatus, enabled: comic });
+  const unavailable = comic && !status.data?.providers.some(provider => provider.type === type && provider.available);
+
   const query = useQuery({
-    queryKey: ["catalog", type, page],
-    queryFn: () => (page === 1 ? api.home(type) : api.latest(type, page)),
-    enabled: !comic
+    queryKey: ["catalog", type, mode, page],
+    queryFn: () => mode === "popular" ? api.popular(type, page) : mode === "latest" ? api.latest(type, page) : api.home(type),
+    enabled: !unavailable
   });
 
   const items = query.data?.items || [];
@@ -36,19 +40,17 @@ export default function CategoryCatalog({ type, title }: CategoryCatalogProps) {
         </Link>
       </div>
 
-      {comic ? (
-        <div className="panel provider-unavailable">
-          <h2>Provider {title} Belum Tersedia</h2>
-          <p>
-            Integrasi API untuk {title} sedang menunggu dokumentasi endpoint resmi dan contoh payload.
-            Kategori ini sengaja dipisahkan dan tidak menampilkan konten dari kategori lain.
-          </p>
-          <Link to="/read-demo" className="secondary-button">
-            Lihat Demo Comic Reader
-          </Link>
-        </div>
+      {comic && status.isPending ? <p>Memeriksa provider...</p> : unavailable ? (
+        <div className="notice">{status.error?.message || `Provider ${title} belum terhubung.`}</div>
       ) : (
         <>
+          <div className="segmented">
+            {(type === "anime" ? ["home", "latest"] as const : ["home", "latest", "popular"] as const).map(option => (
+              <button key={option} className={mode === option ? "active" : ""} onClick={() => { setMode(option); setPage(1); }}>
+                {{ home: "Beranda", latest: "Terbaru", popular: "Populer" }[option]}
+              </button>
+            ))}
+          </div>
           {query.isLoading && <p className="muted">Memuat katalog {title}...</p>}
           {query.error && (
             <div className="notice">
@@ -66,7 +68,7 @@ export default function CategoryCatalog({ type, title }: CategoryCatalogProps) {
               <ContentCard key={item.id} item={item} />
             ))}
           </div>
-          <div className="episode-nav">
+          {mode !== "home" && <div className="episode-nav">
             <button
               className="secondary-button"
               disabled={page <= 1}
@@ -77,12 +79,12 @@ export default function CategoryCatalog({ type, title }: CategoryCatalogProps) {
             <span className="muted" style={{ alignSelf: "center" }}>Halaman {page}</span>
             <button
               className="secondary-button"
-              disabled={items.length === 0}
+              disabled={items.length === 0 || page >= 100}
               onClick={() => setPage(p => p + 1)}
             >
               Berikutnya →
             </button>
-          </div>
+          </div>}
         </>
       )}
     </div>

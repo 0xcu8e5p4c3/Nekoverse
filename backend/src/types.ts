@@ -9,6 +9,8 @@ export interface NormalizedContent {
   type: ContentType;
   title: string;
   cover?: string;
+  coverAlternatives?: string[];
+  sourceUrl?: string;
   synopsis?: string;
   status?: string;
   genres: string[];
@@ -25,7 +27,7 @@ export interface NormalizedEpisode {
   releaseDate?: string;
 }
 
-export type MediaType = "mp4" | "hls" | "iframe" | "api_endpoint" | "external_page";
+export type MediaType = "mp4" | "hls" | "iframe" | "api_endpoint" | "external_page" | "download";
 
 export interface MediaSource {
   id: string;

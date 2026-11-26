@@ -3,6 +3,7 @@ import { config } from "../config";
 import { getSupabase } from "../db/supabase";
 import { getDiagnostics } from "../diagnostics/tracker";
 import { requireAdmin, requireTelegramAuth } from "../middleware/auth";
+import { providerAvailability } from "../providers/sanka";
 import { probeEndpoint, probeNames } from "../providers/sanka/probes";
 
 export const adminRouter = Router();
@@ -53,13 +54,7 @@ adminRouter.get("/status", async (req, res) => {
       timestamp: new Date().toISOString()
     },
     supabase,
-    providers: [
-      { type: "anime", provider: "animekompi", available: true },
-      { type: "donghua", provider: "donghub", available: true },
-      { type: "manga", provider: "manga", available: false },
-      { type: "manhwa", provider: "manhwa", available: false },
-      { type: "manhua", provider: "manhua", available: false }
-    ],
+    providers: providerAvailability,
     probeNames: probeNames(),
     diagnostics: getDiagnostics()
   });

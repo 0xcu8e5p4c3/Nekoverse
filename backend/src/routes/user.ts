@@ -53,8 +53,11 @@ userRouter.delete("/bookmarks", async (req, res, next) => {
     const ctx = dbContext(req, res); if (!ctx) return;
     const contentId = z.string().min(1).parse(req.query.contentId);
     const provider = z.string().min(1).parse(req.query.provider);
-    const { error } = await ctx.supabase.from("bookmarks").delete()
+    const contentType = z.enum(["anime", "donghua", "manga", "manhwa", "manhua"]).optional().parse(req.query.contentType);
+    const deletion = ctx.supabase.from("bookmarks").delete()
       .eq("user_id", ctx.userId).eq("content_id", contentId).eq("provider", provider);
+    if (contentType) deletion.eq("content_type", contentType);
+    const { error } = await deletion;
     if (error) throw error;
     res.json({ ok: true });
   } catch (e) { next(e); }

@@ -12,6 +12,35 @@ const providerFailures = new Map<string, { count: number; openUntil: number }>()
 
 type QueryValue = string | number | boolean | string[] | undefined;
 
+async function readJson(response: Response): Promise<unknown> {
+  const maximumBytes = 2 * 1024 * 1024;
+  if (!response.body) throw new Error("Empty provider response.");
+  if (Number(response.headers.get("content-length")) > maximumBytes) {
+    await response.body.cancel();
+    throw new Error("Provider response exceeded the size limit.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let body = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maximumBytes) {
+        await reader.cancel();
+        throw new Error("Provider response exceeded the size limit.");
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(body + decoder.decode());
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export class SankaClient {
   async get<T = unknown>(
     path: string,
@@ -45,7 +74,7 @@ export class SankaClient {
   }
 
   private async fetchJson(url: URL, path: string, cacheSeconds: number): Promise<object> {
-    const provider = path.split("/")[2];
+    const provider = path.startsWith("/comic/") ? "comic" : path.split("/")[2];
     for (let attempts = 1; ; attempts++) {
       const result = await sankaQueue.add(async () => {
         if (Date.now() < retryAfterUntil) throw new Error("Sanka API rate limit cooldown is active.");
@@ -76,7 +105,7 @@ export class SankaClient {
             await response.body?.cancel();
             throw new Error(!response.ok ? `Sanka API returned HTTP ${response.status}` : "Expected JSON response.");
           }
-          const payload: unknown = await response.json();
+          const payload: unknown = await readJson(response);
           if (!payload || typeof payload !== "object" ||
               (!Array.isArray(payload) && ("success" in payload && payload.success === false ||
                 "error" in payload && Boolean(payload.error)))) {
@@ -91,7 +120,10 @@ export class SankaClient {
         if (data) {
           providerFailures.delete(provider);
         } else if (httpStatus === null || httpStatus >= 500 || httpStatus === 403) {
-          const count = previousFailure?.openUntil ? 1 : (previousFailure?.count ?? 0) + 1;
+          const currentFailure = providerFailures.get(provider);
+          const count = currentFailure?.openUntil && currentFailure.openUntil <= Date.now()
+            ? 1
+            : (currentFailure?.count ?? 0) + 1;
           providerFailures.set(provider, { count, openUntil: count >= 3 ? Date.now() + 30_000 : 0 });
         }
         recordDiagnostic({

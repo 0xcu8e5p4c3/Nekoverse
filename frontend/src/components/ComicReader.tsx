@@ -1,100 +1,61 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface ComicReaderProps {
-  images: string[];
-  chapterTitle?: string;
+  images: Array<string | null>;
+  chapterTitle: string;
   onPrevChapter?: () => void;
   onNextChapter?: () => void;
-  onPageChange?: (page: number) => void;
-  currentPage?: number;
+  onPageChange: (page: number) => void;
+  currentPage: number;
+  initialPage: number;
 }
 
-export default function ComicReader({
-  images,
-  chapterTitle,
-  onPrevChapter,
-  onNextChapter,
-  onPageChange,
-  currentPage = 1
-}: ComicReaderProps) {
-  const [failedIndices, setFailedIndices] = useState<Record<number, number>>({});
+export default function ComicReader({ images, chapterTitle, onPrevChapter, onNextChapter, onPageChange, currentPage, initialPage }: ComicReaderProps) {
+  const reader = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    setFailedIndices({});
-  }, [images, chapterTitle]);
+    const root = reader.current;
+    if (!root) return;
+    const pages = Array.from(root.children);
+    if (initialPage > 1) pages[initialPage - 1]?.scrollIntoView();
+    else window.scrollTo(0, 0);
+    if (!("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.find(entry => entry.isIntersecting);
+      if (visible) onPageChange(pages.indexOf(visible.target) + 1);
+    }, { rootMargin: "-35% 0px -55% 0px" });
+    pages.forEach(page => observer.observe(page));
+    return () => observer.disconnect();
+  }, [images, initialPage, onPageChange]);
 
-  if (!images.length) {
-    return <div className="notice">Belum ada halaman komik yang dapat ditampilkan.</div>;
-  }
-
-  const retryImage = (index: number) => {
-    setFailedIndices(prev => ({
-      ...prev,
-      [index]: (prev[index] || 0) + 1
-    }));
-  };
-
-  return (
-    <div>
-      {(chapterTitle || onPrevChapter || onNextChapter) && (
-        <div className="reader-header">
-          <strong style={{ fontSize: 13 }}>{chapterTitle || "Reader"}</strong>
-          <span className="muted small">Hal. {currentPage} / {images.length}</span>
-        </div>
-      )}
-
-      <div className="comic-reader">
-        {images.map((url, index) => {
-          const retryCount = failedIndices[index] || 0;
-          const isFailed = retryCount < 0;
-          const srcWithRetry = retryCount > 0
-            ? `${url}${url.includes("?") ? "&" : "?"}retry=${retryCount}`
-            : url;
-
-          return (
-            <div key={`${index}-${url}`} onClick={() => onPageChange?.(index + 1)}>
-              <img
-                src={srcWithRetry}
-                alt={`Comic page ${index + 1}`}
-                loading="lazy"
-                className={isFailed ? "image-failed" : undefined}
-                onError={event => {
-                  (event.currentTarget as HTMLImageElement).classList.add("image-failed");
-                  setFailedIndices(prev => ({ ...prev, [index]: -1 }));
-                }}
-                onLoad={event => {
-                  (event.currentTarget as HTMLImageElement).classList.remove("image-failed");
-                }}
-              />
-              {failedIndices[index] === -1 && (
-                <button className="retry-button" onClick={() => retryImage(index)}>
-                  Muat ulang halaman {index + 1}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="page-counter">
-        Total {images.length} halaman
-      </div>
-
-      {(onPrevChapter || onNextChapter) && (
-        <div className="reader-nav">
-          {onPrevChapter && (
-            <button className="secondary-button" onClick={onPrevChapter}>
-              ← Chapter Sebelumnya
-            </button>
-          )}
-          {onNextChapter && (
-            <button className="primary-button" onClick={onNextChapter}>
-              Chapter Berikutnya →
-            </button>
-          )}
-        </div>
-      )}
+  return <div>
+    <div className="reader-header">
+      <strong>{chapterTitle}</strong>
+      <span>Hal. {currentPage} / {images.length}</span>
     </div>
-  );
+    <div className="comic-reader" ref={reader}>
+      {images.map((url, index) => <ComicPage key={index} url={url} page={index + 1} onSelect={onPageChange} />)}
+    </div>
+    <div className="reader-nav">
+      {onPrevChapter && <button className="secondary-button" onClick={onPrevChapter}>← Chapter sebelumnya</button>}
+      {onNextChapter && <button className="primary-button" onClick={onNextChapter}>Chapter berikutnya →</button>}
+    </div>
+  </div>;
+}
+
+function ComicPage({ url, page, onSelect }: { url: string | null; page: number; onSelect: (page: number) => void }) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  return <div className="comic-page" onClick={() => onSelect(page)}>
+    {!url || failed ? (
+      <div className="notice">
+        <p>Halaman {page} tidak dapat dimuat.</p>
+        {url && attempt < 2 && <button className="retry-button" onClick={() => {
+          setAttempt(attempt + 1);
+          setFailed(false);
+        }}>Coba lagi</button>}
+      </div>
+    ) : <img key={attempt} src={url} alt={`Halaman ${page}`} loading="lazy" decoding="async" onError={() => setFailed(true)} />}
+  </div>;
 }

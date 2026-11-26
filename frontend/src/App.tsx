@@ -31,7 +31,7 @@ import Watch from "./pages/Watch";
 import Library from "./pages/Library";
 import Profile from "./pages/Profile";
 import Schedule from "./pages/Schedule";
-import ReadDemo from "./pages/ReadDemo";
+import Read from "./pages/Read";
 import CategoryCatalog from "./pages/CategoryCatalog";
 import Komik from "./pages/Komik";
 import Admin from "./pages/Admin";
@@ -57,11 +57,11 @@ export default function App() {
     <Routes>
       <Route element={<Layout/>}>
         <Route path="/" element={<Home/>}/>
-        <Route path="/anime" element={<CategoryCatalog type="anime" title="Anime"/>}/>
-        <Route path="/donghua" element={<CategoryCatalog type="donghua" title="Donghua"/>}/>
-        <Route path="/manga" element={<CategoryCatalog type="manga" title="Manga"/>}/>
-        <Route path="/manhwa" element={<CategoryCatalog type="manhwa" title="Manhwa"/>}/>
-        <Route path="/manhua" element={<CategoryCatalog type="manhua" title="Manhua"/>}/>
+        <Route path="/anime" element={<CategoryCatalog key="anime" type="anime" title="Anime"/>}/>
+        <Route path="/donghua" element={<CategoryCatalog key="donghua" type="donghua" title="Donghua"/>}/>
+        <Route path="/manga" element={<CategoryCatalog key="manga" type="manga" title="Manga"/>}/>
+        <Route path="/manhwa" element={<CategoryCatalog key="manhwa" type="manhwa" title="Manhwa"/>}/>
+        <Route path="/manhua" element={<CategoryCatalog key="manhua" type="manhua" title="Manhua"/>}/>
         <Route path="/komik" element={<Komik/>}/>
         <Route path="/search" element={<Search/>}/>
         <Route path="/schedule" element={<Schedule/>}/>
@@ -70,7 +70,7 @@ export default function App() {
         <Route path="/library" element={<Library/>}/>
         <Route path="/profile" element={<Profile/>}/>
         <Route path="/admin" element={<Admin/>}/>
-        <Route path="/read-demo" element={<ReadDemo/>}/>
+        <Route path="/read/:type/:slug/:chapter" element={<Read/>}/>
         <Route path="*" element={<div className="page"><h1>Page not found</h1></div>}/>
       </Route>
     </Routes>
