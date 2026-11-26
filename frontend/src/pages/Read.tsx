@@ -30,15 +30,16 @@ export default function Read() {
       <a className="secondary-button" href={sourcePage} target="_blank" rel="noopener noreferrer">Buka situs sumber</a>
     </div>;
   }
-  return <Chapter key={`${type}:${slug}:${chapter}:${provider}:${readingProvider}`} content={content} selected={selected} pages={pages} readingProvider={readingProvider} initialPage={Number(params.get("page"))} />;
+  return <Chapter key={`${type}:${slug}:${chapter}:${provider}:${readingProvider}`} content={content} selected={selected} pages={pages} readingProvider={readingProvider} sourcePage={sourcePage} initialPage={Number(params.get("page"))} />;
 }
 
-function Chapter({ content, selected, pages, readingProvider, initialPage }: {
+function Chapter({ content, selected, pages, readingProvider, sourcePage, initialPage }: {
   content: Content;
   selected: Episode;
   pages: Array<string | null>;
   initialPage: number;
   readingProvider: string;
+  sourcePage?: string;
 }) {
   const navigate = useNavigate();
   const start = Number.isInteger(initialPage) && initialPage > 0 ? Math.min(initialPage, pages.length) : 1;
@@ -72,6 +73,7 @@ function Chapter({ content, selected, pages, readingProvider, initialPage }: {
   return <div className="page reader-page">
     <Link to={detailLink(content.type, content.providerId, content.provider)}>{content.title}</Link>
     {readingProvider !== content.provider && <p role="status">Membaca dari sumber cadangan: {readingProvider}</p>}
+    {sourcePage && <a className="secondary-button" href={sourcePage} target="_blank" rel="noopener noreferrer">Buka situs sumber</a>}
     <label>Chapter <select value={selected.id} onChange={event => {
       const target = chapters.find(chapter => chapter.id === event.target.value);
       if (target) go(target);

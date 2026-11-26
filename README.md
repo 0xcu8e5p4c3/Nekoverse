@@ -162,3 +162,5 @@ MEDIA_PAGE_RULES='{"reader.example":{"comic":"#chapter img","mediaHosts":["cdn.e
 ```
 
 Untuk host gambar lain, daftarkan hostname di `SANKA_COMIC_IMAGE_HOSTS`. Backend mengambil HTML dari host yang diizinkan dan mengirim URL hasil parsing. Gambar serta video dimuat oleh browser dari sumbernya. Jika halaman tidak dapat diproses, aplikasi mempertahankan tautan sumber atau mencoba sumber cadangan. Konfigurasi ini memerlukan halaman publik dengan izin penggunaan media.
+
+Untuk tautan chapter Komiku dari Sanka, reader sudah mengenali gambar `data-src` di bagian `#Baca_Komik` dan CDN `img.komiku.org`. Browser memuat gambar berurutan dari CDN. Jika CDN atau halaman sumber tidak dapat dijangkau, tautan sumber tetap tersedia.

@@ -15,6 +15,10 @@ const rules = rulesSchema.parse(JSON.parse(config.MEDIA_PAGE_RULES));
 type Rule = z.infer<typeof rulesSchema>[string];
 type Kind = "comic" | "video";
 
+const komikuChapter = /^\/[\w.-]+-chapter-[\w.-]+\/$/;
+export const komikuChapterMediaHost = "img.komiku.org";
+const komikuRule: Rule = { comic: "#Baca_Komik img.klazy[data-src]", mediaHosts: [komikuChapterMediaHost] };
+
 const starts: number[] = [];
 const cache = new LRUCache<string, string[]>({ max: 200, ttl: 60_000 });
 const pending = new Map<string, Promise<string[]>>();
@@ -100,9 +104,12 @@ export function extractPageMedia(html: string, page: URL, selector: string, medi
 
 export async function resolveSourcePage(raw: string, kind: Kind): Promise<string[]> {
   const url = safeHttpsUrl(raw);
-  const rule: Rule | undefined = url && Object.hasOwn(rules, url.hostname) ? rules[url.hostname] : undefined;
+  if (!url) return [];
+  const rule = Object.hasOwn(rules, url.hostname)
+    ? rules[url.hostname]
+    : kind === "comic" && url.hostname === "komiku.org" && komikuChapter.test(url.pathname) ? komikuRule : undefined;
   const selector = rule?.[kind];
-  if (!url || !rule || !selector) return [];
+  if (!rule || !selector) return [];
   const key = `${kind}:${url.href}`;
   const cached = cache.get(key);
   if (cached) return cached;

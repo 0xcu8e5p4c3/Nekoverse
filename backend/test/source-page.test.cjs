@@ -36,3 +36,30 @@ test("rejects userinfo, literal IPs, private addresses and hosts without a rule"
   assert.equal(isPublicAddress("8.8.8.8"), true);
   assert.deepEqual(await resolveSourcePage("https://unconfigured.example/chapter", "comic"), []);
 });
+
+test("uses the Komiku reader selector for public chapter URLs", async t => {
+  const https = require("node:https");
+  const { EventEmitter } = require("node:events");
+  const { PassThrough } = require("node:stream");
+  const href = "https://komiku.org/sample-chapter-1/";
+  const request = t.mock.method(https, "request", (url, options, onResponse) => {
+    assert.equal(url.href, href);
+    const req = new EventEmitter();
+    req.end = () => {
+      const response = new PassThrough();
+      response.statusCode = 200;
+      response.headers = { "content-type": "text/html; charset=utf-8" };
+      onResponse(response);
+      response.end(`<img data-src="https://img.komiku.org/logo.webp">
+        <div id="Baca_Komik"><img class="klazy ww" data-src="https://img.komiku.org/upload5/sample/1.webp">
+        <img class="klazy ww" data-src="https://img.komiku.org/upload5/sample/2.webp"></div>`);
+    };
+    return req;
+  });
+  assert.deepEqual(await resolveSourcePage(href, "comic"), [
+    "https://img.komiku.org/upload5/sample/1.webp",
+    "https://img.komiku.org/upload5/sample/2.webp"
+  ]);
+  assert.deepEqual(await resolveSourcePage("https://komiku.org/manga/sample/", "comic"), []);
+  assert.equal(request.mock.callCount(), 1);
+});

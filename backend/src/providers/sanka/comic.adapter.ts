@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import { resolveSourcePage, safeHttpsUrl } from "../../media/source-page";
+import { komikuChapterMediaHost, resolveSourcePage, safeHttpsUrl } from "../../media/source-page";
 import { config } from "../../config";
 import { ComicContentType, NormalizedContent, NormalizedEpisode } from "../../types";
 import { sankaClient } from "./client";
@@ -199,13 +199,13 @@ export class SankaComicAdapter implements ContentProvider {
     let primaryError: unknown;
     try {
       ({ pages: originalPages, sourcePage } = await this.getPages(source, slug, chapter));
-      if (originalPages.length && originalPages.every(Boolean)) return { content, chapter, pages: originalPages, readingProvider: provider };
+      if (originalPages.length && originalPages.every(Boolean)) return { content, chapter, pages: originalPages, readingProvider: provider, sourcePage };
     } catch (error) {
       primaryError = error;
     }
     const backup = await this.backupChapter(source, content, chapter);
     if (backup) return { content, chapter, ...backup };
-    if (originalPages.some(Boolean)) return { content, chapter, pages: originalPages, readingProvider: provider };
+    if (originalPages.some(Boolean)) return { content, chapter, pages: originalPages, readingProvider: provider, sourcePage };
     if (sourcePage) return { content, chapter, pages: [], readingProvider: provider, sourcePage };
     if (primaryError) throw primaryError;
     unavailable("Chapter tidak memiliki gambar dari host yang diizinkan.");
@@ -233,7 +233,11 @@ export class SankaComicAdapter implements ContentProvider {
       .map(value => typeof value === "string" ? safeHttpsUrl(value)?.href : undefined)
       .find(Boolean);
     if (!link) return { pages: directPages };
-    const scraped = (await resolveSourcePage(link, "comic")).filter(url => imageHosts.has(new URL(url).hostname));
+    const komikuPage = source.id === "comic" && new URL(link).hostname === "komiku.org";
+    const scraped = (await resolveSourcePage(link, "comic")).filter(url => {
+      const image = new URL(url);
+      return imageHosts.has(image.hostname) || (komikuPage && image.hostname === komikuChapterMediaHost);
+    });
     const directCount = directPages.filter(Boolean).length;
     const useScraped = scraped.length > directCount && (directCount === 0 || scraped.length >= directPages.length);
     return { pages: useScraped ? scraped : directPages, sourcePage: link };
