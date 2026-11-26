@@ -42,7 +42,8 @@ export const api = {
     server: { uptimeSeconds: number; environment: string; botConfigured: boolean; webhookConfigured: boolean; rateLimitPerMinute: number; cacheTtlSeconds: number; timestamp: string };
     supabase: { connected: boolean; counts: { users: number; bookmarks: number; watchHistory: number; readHistory: number } | null };
     providers: Array<{ type: string; provider: string; available: boolean }>;
+    probeNames: string[];
     diagnostics: { summary: any[]; recent: any[] };
   }>("/api/admin/status"),
-  adminProbe: () => request<{ probedAt: string; results: Array<{ name: string; ok: boolean; count?: number; ms: number; error?: string }>; diagnostics: { summary: any[]; recent: any[] } }>("/api/admin/probe", { method: "POST", body: "{}" })
+  adminProbe: (name: string) => request<{ probedAt: string; results: Array<{ name: string; ok: boolean; count?: number; ms: number; error?: string }>; diagnostics: { summary: any[]; recent: any[] } }>("/api/admin/probe", { method: "POST", body: JSON.stringify({ name }) })
 };

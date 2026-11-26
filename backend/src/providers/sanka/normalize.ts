@@ -64,11 +64,11 @@ export function normalizeEpisode(item: unknown, index: number): NormalizedEpisod
   const rawId = pick(obj, ["slug", "episode_slug", "id", "url", "link", "href"]);
   const id = slugFrom(rawId);
   const title = text(pick(obj, ["title", "name", "episode_title", "judul"])) || `Episode ${index + 1}`;
-  if (!id && !title) return null;
+  if (!id) return null;
   const num = Number(pick(obj, ["episode", "episode_number", "number", "ep"]));
   return {
-    id: id || `episode-${index + 1}`,
-    providerEpisodeId: id || `episode-${index + 1}`,
+    id,
+    providerEpisodeId: id,
     title,
     episodeNumber: Number.isFinite(num) && num > 0 ? num : undefined,
     url: text(pick(obj, ["url", "link", "href"])),
@@ -76,29 +76,42 @@ export function normalizeEpisode(item: unknown, index: number): NormalizedEpisod
   };
 }
 
-export function normalizeImageUrl(value: unknown): string | undefined {
-  let raw = text(value);
-  if (!raw && value && typeof value === "object") {
-    const obj = asObject(value);
-    if (obj) raw = text(pick(obj, ["url", "src", "image", "cover", "poster"]));
-  }
+export function normalizeImageUrl(value: unknown, sourceUrl?: string): string | undefined {
+  const obj = asObject(value);
+  const raw = (typeof value === "string" ? value : obj && text(pick(obj, ["url", "src", "image", "cover", "poster"])))?.trim();
   if (!raw) return undefined;
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith("//")) return `https:${trimmed}`;
-  if (trimmed.startsWith("http://")) return `https://${trimmed.slice(7)}`;
-  if (trimmed.startsWith("https://")) return trimmed;
+  try {
+    const url = new URL(raw.startsWith("//") ? `https:${raw}` : raw, sourceUrl);
+    if (url.protocol !== "https:" || url.username || url.password) return undefined;
+    url.hash = "";
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function findCover(obj: Record<string, unknown>, sourceUrl?: string) {
+  const fields = ["cover", "poster", "thumbnail", "image", "img", "thumb", "cover_url", "poster_url", "banner"];
+  const containers = [obj, asObject(obj.images), asObject(obj.info), asObject(obj.metadata)];
+  for (const container of containers) {
+    if (!container) continue;
+    for (const field of fields) {
+      const url = normalizeImageUrl(container[field], sourceUrl);
+      if (url) return url;
+    }
+  }
   return undefined;
 }
 
-export function normalizeContent(item: unknown, provider: string, type: ContentType, index = 0): NormalizedContent | null {
+export function normalizeContent(item: unknown, provider: string, type: ContentType, fallbackSlug?: string): NormalizedContent | null {
   const obj = asObject(item);
   if (!obj) return null;
 
   const infoObj = asObject(obj.info) || asObject(obj.metadata);
   const rawId = pick(obj, ["anime_slug", "donghua_slug", "slug", "id", "url", "link", "href", "permalink"]);
-  const providerId = slugFrom(rawId);
-  const title = (text(pick(obj, ["anime_title", "donghua_title", "title", "name", "judul", "post_title"])) || `Untitled ${index + 1}`).replace(/\s+/g, " ").trim();
+  const providerId = slugFrom(rawId) || fallbackSlug;
+  const title = (text(pick(obj, ["anime_title", "donghua_title", "title", "name", "judul", "post_title"])) || "").replace(/\s+/g, " ").trim();
+  if (!title || !providerId) return null;
   const episodeItems = pick(obj, ["episodes", "episode_list", "episodeList", "daftar_episode"]);
   const episodes = Array.isArray(episodeItems)
     ? episodeItems.map((ep, i) => normalizeEpisode(ep, i)).filter((ep): ep is NormalizedEpisode => Boolean(ep))
@@ -109,13 +122,14 @@ export function normalizeContent(item: unknown, provider: string, type: ContentT
     ? genresRaw.map(v => typeof v === "string" ? v : text(asObject(v)?.name)).filter((v): v is string => Boolean(v))
     : typeof genresRaw === "string" ? genresRaw.split(",").map(v => v.trim()).filter(Boolean) : [];
 
-  const cover = normalizeImageUrl(pick(obj, ["poster", "cover", "image", "thumbnail", "img", "thumb", "cover_url", "poster_url", "banner"]));
+  const sourceUrl = normalizeImageUrl(pick(obj, ["source_url", "url", "link", "href", "permalink"]));
+  const cover = findCover(obj, sourceUrl);
   const status = text(pick(obj, ["status", "anime_status", "release_status"])) || (infoObj ? text(pick(infoObj, ["status", "release_status"])) : undefined);
 
   return {
-    id: `${provider}:${providerId || index}`,
+    id: `${provider}:${providerId}`,
     provider,
-    providerId: providerId || String(index),
+    providerId,
     type,
     title,
     cover,
@@ -129,14 +143,14 @@ export function normalizeContent(item: unknown, provider: string, type: ContentT
 
 export function normalizeContentList(payload: unknown, provider: string, type: ContentType): NormalizedContent[] {
   return extractArray(payload)
-    .map((item, index) => normalizeContent(item, provider, type, index))
+    .map(item => normalizeContent(item, provider, type))
     .filter((item): item is NormalizedContent => Boolean(item));
 }
 
 function hostAllowed(url: string): boolean {
   try {
-    const host = new URL(url).hostname.toLowerCase();
-    return allowedEmbedHosts.some(allowed => host === allowed || host.endsWith(`.${allowed}`));
+    const parsed = new URL(url);
+    return !parsed.username && !parsed.password && !parsed.port && allowedEmbedHosts.includes(parsed.hostname);
   } catch {
     return false;
   }
@@ -169,7 +183,7 @@ export function extractMediaSources(payload: unknown): MediaSource[] {
 
     const urlValue = pick(obj, ["url", "src", "file", "link", "embed", "iframe", "stream_url", "video_url"]);
     const url = text(urlValue);
-    if (url && (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("/"))) {
+    if (url && (normalizeImageUrl(url) || (url.startsWith("/") && !url.startsWith("//")))) {
       const objectHint = `${hint} ${Object.keys(obj).join(" ")}`;
       const type = classifyUrl(url, objectHint);
       const serverName = text(pick(obj, ["server", "server_name", "name", "label", "title"])) || `Server ${found.size + 1}`;
@@ -190,13 +204,14 @@ export function extractMediaSources(payload: unknown): MediaSource[] {
     }
 
     for (const [key, child] of Object.entries(obj)) {
-      if (typeof child === "string" && /^(https?:\/\/|\/)/i.test(child)) {
+      if (typeof child === "string" && (normalizeImageUrl(child) || (child.startsWith("/") && !child.startsWith("//")))) {
         const type = classifyUrl(child, `${hint} ${key}`);
         if (/\.(jpg|jpeg|png|webp|gif)(?:$|\?)/i.test(child)) continue;
         const allowed = type !== "iframe" || hostAllowed(child);
         const playable = (type === "mp4" || type === "hls") && child.startsWith("https://")
           || type === "iframe" && allowed && child.startsWith("https://");
         const k = `${type}:${child}`;
+        if (found.has(k)) continue;
         found.set(k, {
           id: k,
           serverName: key,
@@ -220,25 +235,9 @@ export function normalizeDetail(payload: unknown, provider: string, type: Conten
   const obj = asObject(unwrapped) || {};
   const nested = !obj.title ? asObject(pick(obj, ["anime", "donghua", "detail", "info"])) : null;
   const candidate = nested || obj;
-  const normalized = normalizeContent(candidate, provider, type) || {
-    id: `${provider}:${fallbackSlug || "unknown"}`,
-    provider,
-    providerId: fallbackSlug || "unknown",
-    type,
-    title: "Unknown content",
-    genres: [],
-    episodes: []
-  };
+  const normalized = normalizeContent({ ...obj, ...candidate }, provider, type, fallbackSlug);
+  if (!normalized) throw new Error("Invalid provider detail payload.");
 
-  if (fallbackSlug && (!normalized.providerId || normalized.providerId === "0")) {
-    normalized.providerId = fallbackSlug;
-    normalized.id = `${provider}:${fallbackSlug}`;
-  }
-
-  if (normalized.episodes.length === 0) {
-    const episodes = extractArray(candidate).map((ep, i) => normalizeEpisode(ep, i)).filter((ep): ep is NormalizedEpisode => Boolean(ep));
-    normalized.episodes = episodes;
-  }
   return normalized;
 }
 

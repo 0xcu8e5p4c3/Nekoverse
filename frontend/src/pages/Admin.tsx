@@ -4,6 +4,8 @@ import { api } from "../api";
 
 export default function Admin() {
   const queryClient = useQueryClient();
+  const [endpoint, setEndpoint] = useState("");
+  const [probeError, setProbeError] = useState("");
   const [probing, setProbing] = useState(false);
   const [probeResults, setProbeResults] = useState<Array<{ name: string; ok: boolean; count?: number; ms: number; error?: string }> | null>(null);
 
@@ -15,12 +17,13 @@ export default function Admin() {
 
   const runProbe = async () => {
     setProbing(true);
+    setProbeError("");
     try {
-      const res = await api.adminProbe();
+      const res = await api.adminProbe(endpoint);
       setProbeResults(res.results);
       queryClient.invalidateQueries({ queryKey: ["admin-status"] });
-    } catch {
-      // handled by statusQuery if unauthorized
+    } catch (error) {
+      setProbeError(error instanceof Error ? error.message : "Pemeriksaan gagal.");
     } finally {
       setProbing(false);
     }
@@ -52,10 +55,16 @@ export default function Admin() {
           <div className="eyebrow">ADMIN MONITOR</div>
           <h1 style={{ marginBottom: 4 }}>Endpoint & System</h1>
         </div>
-        <button className="primary-button" onClick={runProbe} disabled={probing}>
+        <select aria-label="Endpoint" value={endpoint} onChange={event => setEndpoint(event.target.value)}>
+          <option value="">Pilih endpoint</option>
+          {statusQuery.data.probeNames.map(name => <option key={name}>{name}</option>)}
+        </select>
+        <button className="primary-button" onClick={runProbe} disabled={probing || !endpoint}>
           {probing ? "Memeriksa..." : "Probe Endpoint"}
         </button>
       </div>
+
+      {probeError && <p role="alert">{probeError}</p>}
 
       <div className="panel">
         <h3>Admin Terverifikasi</h3>
@@ -112,7 +121,7 @@ export default function Admin() {
                 <span style={{ flex: 1 }}>{r.name}</span>
                 <span className="muted small">{r.ms}ms</span>
                 <span style={{ color: r.ok ? "#86efac" : "#fca5a5", fontWeight: 700 }}>
-                  {r.ok ? `OK (${r.count ?? 0})` : "FAIL"}
+                  {r.ok ? "OK" : r.error || "FAIL"}
                 </span>
               </div>
             ))}

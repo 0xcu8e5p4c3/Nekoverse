@@ -55,10 +55,10 @@ export class AnimekompiAdapter implements ContentProvider {
   }
 
   async episode(slug: string) {
-    return normalizeEpisodePayload(await sankaClient.get(`${P}/episode/${encodeURIComponent(slug)}`));
+    return normalizeEpisodePayload(await sankaClient.get(`${P}/episode/${encodeURIComponent(slug)}`, {}, 15));
   }
 
   async mirrors(slug: string) {
-    return sankaClient.get(`${P}/episode/${encodeURIComponent(slug)}/mirrors`);
+    return sankaClient.get(`${P}/episode/${encodeURIComponent(slug)}/mirrors`, {}, 15);
   }
 }

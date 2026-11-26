@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import { api } from "../api";
-import CoverImage from "../components/CoverImage";
+import SmartImage from "../components/SmartImage";
 import type { ContentType } from "../types";
 
 export default function Detail() {
@@ -38,7 +38,7 @@ export default function Detail() {
 
   return <div className="page">
     <div className="detail-top">
-      <div className="detail-poster"><CoverImage src={content.cover} alt={content.title} showRetry /></div>
+      <div className="detail-poster"><SmartImage src={content.cover} alt={content.title} showRetry /></div>
       <div className="detail-info">
         <div className="eyebrow">{content.type} · {content.provider}</div>
         <h1>{content.title}</h1>

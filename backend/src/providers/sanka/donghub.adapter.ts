@@ -37,6 +37,6 @@ export class DonghubAdapter implements ContentProvider {
   }
 
   async episode(slug: string) {
-    return normalizeEpisodePayload(await sankaClient.get(`${P}/episode/${encodeURIComponent(slug)}`));
+    return normalizeEpisodePayload(await sankaClient.get(`${P}/episode/${encodeURIComponent(slug)}`, {}, 15));
   }
 }

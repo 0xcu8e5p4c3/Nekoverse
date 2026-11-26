@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import CoverImage from "../components/CoverImage";
+import SmartImage from "../components/SmartImage";
 
 export default function Library() {
   const queryClient = useQueryClient();
@@ -41,7 +41,7 @@ export default function Library() {
               query.data.bookmarks.map((item: any) => (
                 <div className="bookmark-card" key={item.id}>
                   <Link to={`/content/${item.content_type}/${encodeURIComponent(item.content_id)}`} className="bookmark-cover">
-                    <CoverImage src={item.cover_url} alt={item.title || "Cover"} />
+                    <SmartImage src={item.cover_url} alt={item.title || "Cover"} />
                   </Link>
                   <div className="bookmark-info">
                     <Link to={`/content/${item.content_type}/${encodeURIComponent(item.content_id)}`}>

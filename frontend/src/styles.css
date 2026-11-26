@@ -110,3 +110,8 @@ p { line-height:1.55; }
 .retry-button { background: #2a2436; border: 1px solid #493b61; color: #d9caff; border-radius: 6px; padding: 6px 12px; font-size: 11px; cursor: pointer; margin: 8px auto; display: block; }
 .poster-loading { width: 100%; height: 100%; background: linear-gradient(90deg, #211d2a 25%, #2b2637 50%, #211d2a 75%); }
 .poster-empty { flex-direction: column; }
+
+.smart-image { position: relative; width: 100%; height: 100%; }
+.smart-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.smart-image .poster-loading { position: absolute; inset: 0; }
+.poster-empty span { padding: 0.35rem; text-align: center; overflow-wrap: anywhere; }

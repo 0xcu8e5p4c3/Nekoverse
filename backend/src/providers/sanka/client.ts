@@ -1,140 +1,120 @@
 import { LRUCache } from "lru-cache";
+import { setTimeout as delay } from "node:timers/promises";
 import { config } from "../../config";
 import { sankaQueue } from "./rate-queue";
 import { classifyStatus, recordDiagnostic } from "../../diagnostics/tracker";
 
-const cache = new LRUCache<string, {}>({
-  max: 300,
-  ttl: config.SANKA_CACHE_TTL_SECONDS * 1000
-});
-
+const cache = new LRUCache<string, object>({ max: 300 });
 const inFlight = new Map<string, Promise<unknown>>();
+const baseUrl = new URL(config.SANKA_BASE_URL);
+let retryAfterUntil = 0;
+const providerFailures = new Map<string, { count: number; openUntil: number }>();
 
 type QueryValue = string | number | boolean | string[] | undefined;
 
 export class SankaClient {
-  private baseUrl = config.SANKA_BASE_URL.replace(/\/+$/, "");
-
   async get<T = unknown>(
     path: string,
     params: Record<string, QueryValue> = {},
-    cacheSeconds = config.SANKA_CACHE_TTL_SECONDS
+    cacheSeconds = config.SANKA_CACHE_TTL_SECONDS,
+    fresh = false
   ): Promise<T> {
-    if (!path.startsWith("/") || path.startsWith("//")) {
+    const url = new URL(path, baseUrl);
+    if (!path.startsWith("/") || url.origin !== baseUrl.origin || !/^\/(anime|comic)\//.test(url.pathname)) {
       throw new Error("Provider path must be a relative API path.");
     }
-
-    const url = new URL(`${this.baseUrl}${path}`);
     for (const [key, value] of Object.entries(params)) {
-      if (value === undefined || value === null || value === "") continue;
-      if (Array.isArray(value)) value.forEach(v => url.searchParams.append(key, v));
+      if (value === undefined || value === "") continue;
+      if (Array.isArray(value)) value.forEach(item => url.searchParams.append(key, item));
       else url.searchParams.set(key, String(value));
     }
 
     const key = url.toString();
-    const cached = cache.get(key);
+    const cached = fresh ? undefined : cache.get(key);
     if (cached !== undefined) return cached as T;
-
     const existing = inFlight.get(key);
     if (existing) return existing as Promise<T>;
 
-    const providerName = path.split("/").filter(Boolean)[1] || "sanka";
-    const request = sankaQueue.add(async () => {
-      let lastError: unknown;
-      let attempts = 0;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        attempts = attempt + 1;
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), config.SANKA_TIMEOUT_MS);
-        const startedAt = Date.now();
-        try {
-          const response = await fetch(url, {
-            method: "GET",
-            headers: { Accept: "application/json", "User-Agent": "NekoVerse-MVP/0.1" },
-            signal: controller.signal
-          });
-          const ms = Date.now() - startedAt;
-          const ct = response.headers.get("content-type");
-
-          if (response.status === 429 || response.status >= 500) {
-            recordDiagnostic({
-              provider: providerName,
-              endpoint: path,
-              httpStatus: response.status,
-              contentType: ct,
-              responseTimeMs: ms,
-              errorMessage: `HTTP ${response.status}`,
-              timestamp: new Date().toISOString(),
-              attempts,
-              status: classifyStatus(response.status, ct, ms)
-            });
-            const retryAfter = Number(response.headers.get("retry-after") || "1");
-            if (attempt === 0) {
-              await new Promise(resolve => setTimeout(resolve, Math.min(retryAfter * 1000, 3000)));
-              continue;
-            }
-          }
-
-          if (!response.ok) {
-            recordDiagnostic({
-              provider: providerName,
-              endpoint: path,
-              httpStatus: response.status,
-              contentType: ct,
-              responseTimeMs: ms,
-              errorMessage: `HTTP ${response.status}`,
-              timestamp: new Date().toISOString(),
-              attempts,
-              status: classifyStatus(response.status, ct, ms)
-            });
-            throw new Error(`Sanka API returned ${response.status} for ${path}`);
-          }
-
-          const data = await response.json() as T;
-          recordDiagnostic({
-            provider: providerName,
-            endpoint: path,
-            httpStatus: response.status,
-            contentType: ct,
-            responseTimeMs: ms,
-            timestamp: new Date().toISOString(),
-            attempts,
-            status: classifyStatus(response.status, ct, ms)
-          });
-          if (data !== null && data !== undefined) {
-            cache.set(key, data as {}, { ttl: cacheSeconds * 1000 });
-          }
-          return data;
-        } catch (error) {
-          lastError = error;
-          const ms = Date.now() - startedAt;
-          const errMsg = error instanceof Error ? error.message : "Request failed";
-          if (attempt === 1 || !String(errMsg).includes("Sanka API returned")) {
-            recordDiagnostic({
-              provider: providerName,
-              endpoint: path,
-              httpStatus: null,
-              contentType: null,
-              responseTimeMs: ms,
-              errorMessage: errMsg,
-              timestamp: new Date().toISOString(),
-              attempts,
-              status: classifyStatus(null, null, ms, errMsg)
-            });
-          }
-          if (attempt === 0) continue;
-        } finally {
-          clearTimeout(timer);
-        }
-      }
-      throw lastError instanceof Error ? lastError : new Error("Sanka API request failed.");
-    }) as Promise<T>;
-
+    const request = this.fetchJson(url, path, cacheSeconds);
     inFlight.set(key, request);
     try {
-      return await request;
+      return await request as T;
     } finally {
       inFlight.delete(key);
+    }
+  }
+
+  private async fetchJson(url: URL, path: string, cacheSeconds: number): Promise<object> {
+    const provider = path.split("/")[2];
+    for (let attempts = 1; ; attempts++) {
+      const result = await sankaQueue.add(async () => {
+        if (Date.now() < retryAfterUntil) throw new Error("Sanka API rate limit cooldown is active.");
+        const previousFailure = providerFailures.get(provider);
+        if (previousFailure && Date.now() < previousFailure.openUntil) {
+          throw new Error(`Circuit breaker for ${provider} is open.`);
+        }
+        const startedAt = Date.now();
+        let httpStatus: number | null = null;
+        let contentType: string | null = null;
+        let data: object | undefined;
+        let errorMessage: string | undefined;
+        try {
+          const response = await fetch(url, {
+            headers: { Accept: "application/json", "User-Agent": "NekoVerse/0.1" },
+            redirect: "error",
+            signal: AbortSignal.timeout(config.SANKA_TIMEOUT_MS)
+          });
+          httpStatus = response.status;
+          contentType = response.headers.get("content-type");
+          if (response.status === 429) {
+            const header = response.headers.get("retry-after");
+            const seconds = header !== null && /^\d+$/.test(header) ? Number(header) * 1000 : NaN;
+            const wait = Number.isFinite(seconds) ? seconds : header ? Date.parse(header) - Date.now() : NaN;
+            retryAfterUntil = Math.max(retryAfterUntil, Date.now() + (wait > 0 ? wait : 60_000));
+          }
+          if (!response.ok || !contentType?.toLowerCase().includes("json")) {
+            await response.body?.cancel();
+            throw new Error(!response.ok ? `Sanka API returned HTTP ${response.status}` : "Expected JSON response.");
+          }
+          const payload: unknown = await response.json();
+          if (!payload || typeof payload !== "object" ||
+              (!Array.isArray(payload) && ("success" in payload && payload.success === false ||
+                "error" in payload && Boolean(payload.error)))) {
+            throw new Error("Invalid JSON payload.");
+          }
+          data = payload;
+        } catch (error) {
+          errorMessage = error instanceof Error ? error.message : "Request failed.";
+        }
+
+        const responseTimeMs = Date.now() - startedAt;
+        if (data) {
+          providerFailures.delete(provider);
+        } else if (httpStatus === null || httpStatus >= 500 || httpStatus === 403) {
+          const count = previousFailure?.openUntil ? 1 : (previousFailure?.count ?? 0) + 1;
+          providerFailures.set(provider, { count, openUntil: count >= 3 ? Date.now() + 30_000 : 0 });
+        }
+        recordDiagnostic({
+          provider,
+          endpoint: path,
+          httpStatus,
+          contentType,
+          responseTimeMs,
+          errorMessage,
+          timestamp: new Date().toISOString(),
+          attempts,
+          status: classifyStatus(httpStatus, contentType, responseTimeMs, errorMessage)
+        });
+        return { data, errorMessage, httpStatus };
+      });
+      if (result.data) {
+        if (cacheSeconds > 0) cache.set(url.href, result.data, { ttl: cacheSeconds * 1000 });
+        return result.data;
+      }
+      if (attempts >= 2 || (result.httpStatus !== null && result.httpStatus < 500)) {
+        throw new Error(result.errorMessage || "Sanka API request failed.");
+      }
+      await delay(500 * 2 ** (attempts - 1));
     }
   }
 }

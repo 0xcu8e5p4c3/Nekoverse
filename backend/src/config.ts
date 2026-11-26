@@ -24,7 +24,7 @@ const schema = z.object({
   PORT: z.coerce.number().default(3000),
   SANKA_BASE_URL: z.string().url().default("https://www.sankavollerei.web.id"),
   SANKA_TIMEOUT_MS: z.coerce.number().default(12000),
-  SANKA_RATE_LIMIT_PER_MINUTE: z.coerce.number().min(1).max(45).default(30),
+  SANKA_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(30).default(30),
   SANKA_CACHE_TTL_SECONDS: z.coerce.number().default(120),
   BOT_TOKEN: optionalString,
   BOT_USERNAME: optionalString,

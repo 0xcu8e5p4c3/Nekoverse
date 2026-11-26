@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { config } from "./config";
-import { catalogRouter } from "./routes/catalog";
+import { catalogRouter, categoryRouter, providerRouter } from "./routes/catalog";
 import { episodeRouter } from "./routes/episodes";
 import { comicRouter } from "./routes/comics";
 import { userRouter } from "./routes/user";
@@ -44,10 +44,15 @@ app.post("/api/auth/telegram", requireTelegramAuth, (req, res) => {
 });
 
 app.use("/api/catalog", catalogRouter);
+for (const type of ["anime", "donghua", "manga", "manhwa", "manhua"] as const) {
+  app.use(`/api/${type}`, categoryRouter(type));
+}
 app.use("/api/episodes", episodeRouter);
 app.use("/api/comics", comicRouter);
 app.use("/api/user", userRouter);
 app.use("/api/diagnostics", diagnosticsRouter);
+app.use("/api/providers/diagnostics", diagnosticsRouter);
+app.use("/api/providers", providerRouter);
 app.use("/api/admin", adminRouter);
 
 app.post("/telegram/webhook", async (req, res) => {

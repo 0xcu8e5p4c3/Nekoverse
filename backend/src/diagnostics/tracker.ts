@@ -31,7 +31,7 @@ export function classifyStatus(httpStatus: number | null, contentType: string | 
   if (httpStatus === 404) return "NOT FOUND";
   if (httpStatus >= 500) return "SERVER ERROR";
   if (httpStatus >= 200 && httpStatus < 300) {
-    if (contentType && !contentType.toLowerCase().includes("json")) return "INVALID RESPONSE";
+    if (errMsg || !contentType?.toLowerCase().includes("json")) return "INVALID RESPONSE";
     if (ms > 3000) return "SLOW";
     return "WORKING";
   }
@@ -40,7 +40,12 @@ export function classifyStatus(httpStatus: number | null, contentType: string | 
 
 export function recordDiagnostic(entry: DiagnosticRecord) {
   const key = `${entry.provider}:${entry.endpoint}`;
+  latestByKey.delete(key);
   latestByKey.set(key, entry);
+  if (latestByKey.size > MAX_RECORDS) {
+    const oldest = latestByKey.keys().next().value;
+    if (oldest !== undefined) latestByKey.delete(oldest);
+  }
   records.unshift(entry);
   if (records.length > MAX_RECORDS) records.length = MAX_RECORDS;
 }
