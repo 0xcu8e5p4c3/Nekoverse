@@ -1,7 +1,7 @@
 import { ContentType } from "../../types";
 import { AnimekompiAdapter } from "./animekompi.adapter";
 import { DonghubAdapter } from "./donghub.adapter";
-import { comicEnabled, SankaComicAdapter } from "./comic.adapter";
+import { SankaComicAdapter } from "./comic.adapter";
 
 export const animekompi = new AnimekompiAdapter();
 export const donghub = new DonghubAdapter();
@@ -17,8 +17,7 @@ export const providerAvailability: Array<{ type: ContentType; provider: string; 
   ...Object.values(comicProviders).map(provider => ({
     type: provider.contentType,
     provider: provider.id,
-    available: comicEnabled,
-    reason: comicEnabled ? undefined : "Host gambar komik yang diizinkan belum dikonfigurasi."
+    available: true
   }))
 ];
 

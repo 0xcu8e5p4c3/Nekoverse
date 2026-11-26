@@ -29,3 +29,9 @@ Uji Chromium headless dengan fixture lokal memverifikasi katalog manhwa, tautan 
 ## URL halaman sumber
 
 `npm run build && node --test backend/test/*.cjs` memverifikasi ekstraksi gambar berurutan dari HTML fixture, resolusi URL relatif, MP4/HLS di elemen video, penolakan host tak terdaftar dan IP privat, serta respons rute chapter saat JSON Sanka hanya menyertakan tautan sumber. Verifikasi end-to-end pada host produksi memerlukan aturan host dan selector yang sudah ditinjau.
+
+## Perbaikan katalog, cover, dan playback
+
+- Dengan respons Sanka asli dan tanpa konfigurasi host tambahan, adapter memuat 24 judul Softkomik pada setiap kategori Manga, Manhwa, dan Manhua. Reader mendapatkan tiga URL gambar untuk satu chapter Manhwa. Satu URL gambar diuji langsung dengan HTTP 200.
+- Animekompi Home menormalisasi 55 cover. URL contoh cover lama mengalihkan ke host v11 dan menghasilkan JPEG. Episode contoh menghasilkan mirror MP4 yang diklasifikasikan sebagai dapat diputar; server media mengembalikan HTTP 200 dengan `video/mp4`.
+- Build dan empat uji integrasi/unit lulus. Pemutaran pada perangkat pengguna dan Telegram WebView belum diuji.

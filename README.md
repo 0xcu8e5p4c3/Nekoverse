@@ -7,7 +7,7 @@ Telegram Bot + Telegram Mini App untuk katalog anime/donghua dan uji coba pemuta
 - **Anime provider:** Animekompi (endpoint sesuai `API_REFERENCE.md` yang diberikan).
 - **Donghua provider:** Donghub (endpoint sesuai `API_REFERENCE.md` yang diberikan).
 - **Streaming:** resolver generik untuk MP4, HLS, iframe, external page, dan API endpoint. Jenis sumber aktual harus diverifikasi dari respons API.
-- **Komik:** Adapter katalog dan reader Manga, Manhwa, dan Manhua memakai rute yang tercantum pada dokumentasi publik Sanka Comic. Aktivasi memerlukan konfigurasi host gambar yang diizinkan.
+- **Komik:** Adapter katalog dan reader Manga, Manhwa, dan Manhua memakai rute yang tercantum pada dokumentasi publik Sanka Comic. Katalog aktif secara default. Reader memakai host gambar yang diizinkan.
 - **Fallback providers:** Otakudesu dan Samehadaku sudah dipilih sebagai kandidat tahap berikutnya, tetapi adapter-nya belum dibuat/diaktifkan pada starter MVP ini.
 - **Supabase:** skema SQL disediakan. Tanpa kredensial Supabase, aplikasi tetap bisa dipakai untuk uji UI/katalog, tetapi bookmark dan riwayat tidak persisten.
 - **Telegram auth:** validasi `initData` aktif. Bypass hanya untuk local development dan harus dimatikan di production.
@@ -147,7 +147,7 @@ Ini adalah starter MVP yang dapat dijalankan, bukan klaim bahwa semua endpoint a
 
 ### Aktivasi komik
 
-Isi `SANKA_COMIC_IMAGE_HOSTS` dengan hostname HTTPS yang telah ditinjau dan diizinkan untuk penyajian gambar chapter. Katalog komik aktif saat daftar host tersedia. Reader memuat URL langsung dari host sumber. Supabase menyimpan metadata bookmark dan progres baca.
+Isi `SANKA_COMIC_IMAGE_HOSTS` dengan hostname HTTPS yang telah ditinjau dan diizinkan untuk penyajian gambar chapter. Katalog komik aktif secara default. Reader mengenali URL gambar Softkomik yang dipublikasikan pada host `psy1.komik.im`. Variabel ini menambahkan host gambar lain yang sudah diperiksa. Reader memuat URL langsung dari host sumber. Supabase menyimpan metadata bookmark dan progres baca.
 
 Jalankan uji integrasi lokal dengan `npm run build && node --test backend/test/media.integration.cjs`. Skenario ini menggunakan fixture HTTP lokal.
 
@@ -161,4 +161,4 @@ Jika JSON berisi URL media langsung, reader dan player memakai URL tersebut. Unt
 MEDIA_PAGE_RULES='{"reader.example":{"comic":"#chapter img","mediaHosts":["cdn.example"]},"video.example":{"video":"video, video source","mediaHosts":["cdn.example"]}}'
 ```
 
-Sumber komik tetap memerlukan hostname gambar di `SANKA_COMIC_IMAGE_HOSTS`. Backend mengambil HTML dari host yang diizinkan dan mengirim URL hasil parsing. Gambar serta video dimuat oleh browser dari sumbernya. Jika halaman tidak dapat diproses, aplikasi mempertahankan tautan sumber atau mencoba sumber cadangan. Konfigurasi ini memerlukan halaman publik dengan izin penggunaan media.
+Untuk host gambar lain, daftarkan hostname di `SANKA_COMIC_IMAGE_HOSTS`. Backend mengambil HTML dari host yang diizinkan dan mengirim URL hasil parsing. Gambar serta video dimuat oleh browser dari sumbernya. Jika halaman tidak dapat diproses, aplikasi mempertahankan tautan sumber atau mencoba sumber cadangan. Konfigurasi ini memerlukan halaman publik dengan izin penggunaan media.

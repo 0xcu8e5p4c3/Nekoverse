@@ -4,7 +4,7 @@
 
 - Anime: Animekompi
 - Donghua: Donghub
-- Comics: Sanka Comic routes are listed in `API_ENDPOINT_INVENTORY.md`. Comic access is disabled until approved image hosts are configured.
+- Comics: Sanka Comic routes are listed in `API_ENDPOINT_INVENTORY.md`. Comic catalogs are enabled by default. Approved hosts restrict the images rendered in the reader.
 - Otakudesu and Samehadaku: deferred fallback candidates, not wired into this build.
 
 ## Animekompi endpoints selected

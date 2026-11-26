@@ -47,12 +47,11 @@ export default function VideoPlayer({ source, onProgress }: { source?: MediaSour
   }, [source?.id, onProgress]);
 
   if (!source) return <div className="player-placeholder">Pilih server untuk memulai streaming.</div>;
-  if (source.type === "iframe") {
-    if (!source.allowed) return <div className="notice">Embed belum diizinkan. Periksa hostname provider dan konfigurasi ALLOWED_EMBED_HOSTS.</div>;
+  if (source.type === "iframe" && source.allowed) {
     return <iframe className="embed-player" src={source.url} title="Authorized streaming embed"
       allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen sandbox="allow-scripts allow-presentation" referrerPolicy="strict-origin-when-cross-origin" />;
   }
-  if (source.type === "external_page" && source.url.startsWith("https://")) {
+  if ((source.type === "external_page" || source.type === "iframe") && source.url.startsWith("https://")) {
     return <a className="secondary-button" href={source.url} target="_blank" rel="noopener noreferrer">Buka sumber eksternal</a>;
   }
   if (!source.playable) {

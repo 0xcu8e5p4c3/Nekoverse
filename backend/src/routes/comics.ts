@@ -1,7 +1,6 @@
 import { NextFunction, Request, Response, Router } from "express";
 import { z } from "zod";
 import { comicProviders, providerAvailability } from "../providers/sanka";
-import { comicEnabled } from "../providers/sanka/comic.adapter";
 
 export const comicRouter = Router();
 export const comicResolverRouter = Router();
@@ -9,8 +8,7 @@ const slugSchema = z.string().min(1).max(200).regex(/^(?!\.{1,2}$)[\p{L}\p{N}_.\
 const typeSchema = z.enum(["manga", "manhwa", "manhua"]);
 
 comicRouter.get("/status", (_req, res) => {
-  res.json({ enabled: comicEnabled, provider: "sanka-comic",
-    reason: comicEnabled ? undefined : "Host gambar komik yang diizinkan belum dikonfigurasi." });
+  res.json({ enabled: true, provider: "sanka-comic" });
 });
 
 comicRouter.get("/provider-status", (_req, res) => {

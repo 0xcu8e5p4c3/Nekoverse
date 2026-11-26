@@ -65,9 +65,9 @@ export function normalizeEpisode(item: unknown, index: number): NormalizedEpisod
   if (!obj) return null;
   const rawId = pick(obj, ["slug", "episode_slug", "chapter_slug", "chapterSlug", "chapter_id", "chapterId", "id", "url", "link", "href"]);
   const id = slugFrom(rawId);
-  const title = text(pick(obj, ["title", "name", "episode_title", "chapter_title", "chapterTitle", "judul"])) || `Episode ${index + 1}`;
+  const title = text(pick(obj, ["title", "name", "episode_title", "chapter_title", "chapterTitle", "chapter", "judul"])) || `Episode ${index + 1}`;
   if (!id) return null;
-  const num = Number(pick(obj, ["episode", "episode_number", "chapter_number", "chapterNumber", "number", "ep"]));
+  const num = Number(pick(obj, ["episode", "episode_number", "num", "chapter_number", "chapterNumber", "number", "ep"]));
   return {
     id,
     providerEpisodeId: id,
@@ -92,7 +92,7 @@ export function normalizeImageUrl(value: unknown, sourceUrl?: string): string | 
   }
 }
 
-function findCovers(obj: Record<string, unknown>, sourceUrl?: string) {
+function findCovers(obj: Record<string, unknown>, provider: string, sourceUrl?: string) {
   const fields = ["cover", "poster", "thumbnail", "image", "img", "thumb", "cover_url", "poster_url", "banner"];
   const containers = [obj, asObject(obj.images), asObject(obj.info), asObject(obj.metadata)];
   const covers = new Set<string>();
@@ -100,7 +100,13 @@ function findCovers(obj: Record<string, unknown>, sourceUrl?: string) {
     if (!container) continue;
     for (const field of fields) {
       const url = normalizeImageUrl(container[field], sourceUrl);
-      if (url) covers.add(url);
+      if (!url) continue;
+      const image = new URL(url);
+      if (provider === "animekompi" && image.hostname === "v10.animekompi.sbs" && image.pathname.startsWith("/api/img/covers/")) {
+        image.hostname = "v11.animekompi.sbs";
+        covers.add(image.href);
+      }
+      covers.add(url);
     }
   }
   return [...covers];
@@ -126,7 +132,7 @@ export function normalizeContent(item: unknown, provider: string, type: ContentT
     : typeof genresRaw === "string" ? genresRaw.split(",").map(v => v.trim()).filter(Boolean) : [];
 
   const sourceUrl = normalizeImageUrl(pick(obj, ["source_url", "url", "link", "href", "permalink"]));
-  const [cover, ...coverAlternatives] = findCovers(obj, sourceUrl);
+  const [cover, ...coverAlternatives] = findCovers(obj, provider, sourceUrl);
   const status = text(pick(obj, ["status", "anime_status", "release_status"])) || (infoObj ? text(pick(infoObj, ["status", "release_status"])) : undefined);
 
   return {
@@ -154,15 +160,15 @@ export function normalizeContentList(payload: unknown, provider: string, type: C
 
 function classifySource(url: URL, hint: string, mime: string): MediaSource["type"] {
   if (/download|batch/i.test(hint)) return "download";
-  if (mime === "video/mp4") return "mp4";
-  if (["application/vnd.apple.mpegurl", "application/x-mpegurl"].includes(mime)) return "hls";
-  if (/iframe|embed/i.test(hint)) return "iframe";
+  if (mime === "video/mp4" || mime === "mp4") return "mp4";
+  if (["application/vnd.apple.mpegurl", "application/x-mpegurl", "hls", "m3u8"].includes(mime)) return "hls";
+  if (/iframe|embed/i.test(hint) || ["embed", "iframe"].includes(mime)) return "iframe";
   if (/\.m3u8$/i.test(url.pathname)) return "hls";
   if (/\.(mp4|m4v)$/i.test(url.pathname)) return "mp4";
   return "external_page";
 }
 
-const mediaKey = /^(?:urls?|src|file|link|embed(?:_url)?|iframe(?:_url)?|stream(?:ing)?(?:_?url)?|video(?:_?url)?|hls|mp4|mirror(?:_?url)?|download(?:_?url)?|(?:source|page|external|watch)_?url)$/i;
+const mediaKey = /^(?:urls?|src|file|link|embed(?:_?url)?|(?:default_?)?iframe(?:_?url)?|stream(?:ing)?(?:_?url)?|video(?:_?url)?|hls|mp4|mirror(?:_?url)?|download(?:_?url)?|(?:source|page|external|watch)_?url)$/i;
 const mediaGroup = /^(?:(?:stream(?:ing)?|video|download|embed|iframe|mirror|server|source|playlist|hls|mp4)(?:s|_?links?|_?sources?|_?servers?|_?data|_?list)?|\d{3,4}p)$/i;
 
 export function extractMediaSources(payload: unknown): MediaSource[] {
@@ -175,7 +181,7 @@ export function extractMediaSources(payload: unknown): MediaSource[] {
     if (!normalized) return;
     const parsed = new URL(normalized, "https://unused.invalid");
     if (/\.(?:jpe?g|png|webp|gif|svg|avif)$/i.test(parsed.pathname)) return;
-    const mime = (text(pick(metadata, ["mime", "mimeType", "contentType", "type"])) ?? "").toLowerCase().split(";")[0].trim();
+    const mime = (text(pick(metadata, ["mime", "mimeType", "contentType", "embedType", "type", "kind"])) ?? "").toLowerCase().split(";")[0].trim();
     const type = relative ? "api_endpoint" : classifySource(parsed, hint, mime);
     const allowed = type !== "iframe" || (!parsed.port && allowedEmbedHosts.includes(parsed.hostname));
     const id = `${type}:${normalized}`;
@@ -184,7 +190,7 @@ export function extractMediaSources(payload: unknown): MediaSource[] {
       id,
       type,
       url: normalized,
-      serverName: text(pick(metadata, ["server", "server_name", "name", "label"])) || `Server ${sources.size + 1}`,
+      serverName: text(pick(metadata, ["server", "server_name", "serverName", "name", "label"])) || `Server ${sources.size + 1}`,
       quality: text(pick(metadata, ["quality", "resolution", "label_quality"])) || hint.match(/\b\d{3,4}p\b/i)?.[0],
       allowed,
       playable: allowed && (type === "mp4" || type === "hls" || type === "iframe")

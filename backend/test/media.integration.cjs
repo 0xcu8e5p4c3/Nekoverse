@@ -18,6 +18,12 @@ test("video and comic routes isolate upstream failures and categories", { timeou
       downloads: { "720p": "https://video.example/download.mp4" },
       cover: "https://images.example/cover.jpg"
     },
+    "/anime/animekompi/detail/sample": { slug: "sample", title: "Sample",
+      poster: "https://v10.animekompi.sbs/api/img/covers/sample.jpg" },
+    "/anime/animekompi/episode/typed/mirrors": { mirrors: [
+      { serverName: "Pixel HD", embedUrl: "https://v10.animekompi.sbs/api/episodes/stream/test", embedType: "mp4" },
+      { serverName: "Embed", embedUrl: "https://embed.example/video", embedType: "embed" }
+    ] },
     "/anime/animekompi/episode/mirror-only/mirrors": { mirrors: [{ url: "https://video.example/rescue.mp4", name: "Mirror" }] },
     "/comic/type/manhwa?page=1": {
       comics: [{ slug: "book", title: "Book", type: "manhwa" }, { slug: "other", title: "Other", type: "manga" }]
@@ -33,6 +39,9 @@ test("video and comic routes isolate upstream failures and categories", { timeou
       chapters: [{ slug: "page-part", title: "Special" }]
     },
     "/comic/chapter/page-part": { chapter_url: "https://reader.example/chapter/page-part" },
+    "/comic/softkomik/type/manhua?page=1": [{ title: "Soft Title", slug: "soft-title", type: "manhua" }],
+    "/comic/softkomik/detail/soft-title": { chapters: [{ title: "Chapter 003", chapter: "003", slug: "003" }] },
+    "/comic/softkomik/chapter/soft-title/003": { images: ["https://psy1.komik.im/memberUploads/soft-title/003/page.webp"] },
     "/comic/bacakomik/chapter/baca-part": { images: ["https://images.example/fallback.webp"] },
     "/comic/comic/original-title": {
       comic: { slug: "original-title", title: "Backup Title", type: "manga" },
@@ -45,7 +54,7 @@ test("video and comic routes isolate upstream failures and categories", { timeou
     "/comic/search?q=book&page=1": {
       comics: [{ slug: "book", title: "Book", type: "manhwa" }, { slug: "unknown", title: "Unknown" }]
     },
-    "/comic/comic/book": { comic: { slug: "book", title: "Book", type: "manhwa" }, chapters: [{ slug: "part", title: "Chapter 1" }] },
+    "/comic/comic/book": { comic: { slug: "book", title: "Book", type: "manhwa" }, chapters: [{ slug: "part", title: "Special" }] },
     "/comic/chapter/part": { images: ["https://images.example/1.webp", "https://denied.example/2.webp", "https://images.example/3.webp"] }
   };
   const upstream = http.createServer((req, res) => {
@@ -92,6 +101,12 @@ test("video and comic routes isolate upstream failures and categories", { timeou
   assert.deepEqual(video.episode.sources.map(source => [source.type, source.playable]), [
     ["hls", true], ["iframe", true], ["download", false]
   ]);
+  const anime = await (await get("/api/anime/detail/sample")).json();
+  assert.equal(anime.content.cover, "https://v11.animekompi.sbs/api/img/covers/sample.jpg");
+  const typed = await (await get("/api/media/video/resolve?type=anime&slug=typed")).json();
+  assert.deepEqual(typed.episode.sources.map(source => [source.type, source.playable, source.serverName]), [
+    ["mp4", true, "Pixel HD"], ["iframe", true, "Embed"]
+  ]);
   const mirror = await (await get("/api/media/video/resolve?type=anime&slug=mirror-only")).json();
   assert.deepEqual(mirror.unavailable, ["episode"]);
   assert.equal(mirror.episode.sources[0].type, "mp4");
@@ -124,4 +139,10 @@ test("video and comic routes isolate upstream failures and categories", { timeou
   const page = await (await get("/api/media/comic/resolve?type=manhua&slug=page-only&chapter=page-part")).json();
   assert.deepEqual(page.pages, []);
   assert.equal(page.sourcePage, "https://reader.example/chapter/page-part");
+
+  const softCatalog = await (await get("/api/manhua/home")).json();
+  assert.equal(softCatalog.items[0].provider, "sanka-softkomik-manhua");
+  const soft = await (await get("/api/media/comic/resolve?type=manhua&slug=soft-title&chapter=003&provider=sanka-softkomik-manhua")).json();
+  assert.equal(soft.content.title, "Soft Title");
+  assert.deepEqual(soft.pages, ["https://psy1.komik.im/memberUploads/soft-title/003/page.webp"]);
 });

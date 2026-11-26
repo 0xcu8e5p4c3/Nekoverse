@@ -28,6 +28,14 @@ export const comicSources = [
     detail: slug => [`/comic/comic/${part(slug)}`],
     chapter: (_, chapter) => [`/comic/chapter/${part(chapter.providerEpisodeId)}`]
   }),
+  source("softkomik", {
+    latest: (type, page) => [`/comic/softkomik/type/${type}`, { page }],
+    scopedLatest: true,
+    search: (q, page) => ["/comic/softkomik/search", { q, page }],
+    detail: slug => [`/comic/softkomik/detail/${part(slug)}`],
+    chapter: (slug, chapter) => /^\d+(?:\.\d+)?$/.test(chapter.providerEpisodeId)
+      ? [`/comic/softkomik/chapter/${part(slug)}/${part(chapter.providerEpisodeId)}`] : undefined
+  }),
   source("bacakomik", {
     latest: (type, page) => [`/comic/bacakomik/only/${type}`, { page }],
     scopedLatest: true,
@@ -51,14 +59,6 @@ export const comicSources = [
     search: (q, page) => [`/comic/komikindo/search/${part(q)}/${page}`],
     detail: slug => [`/comic/komikindo/detail/${part(slug)}`],
     chapter: (_, chapter) => [`/comic/komikindo/chapter/${part(chapter.providerEpisodeId)}`]
-  }),
-  source("softkomik", {
-    latest: (type, page) => [`/comic/softkomik/type/${type}`, { page }],
-    scopedLatest: true,
-    search: (q, page) => ["/comic/softkomik/search", { q, page }],
-    detail: slug => [`/comic/softkomik/detail/${part(slug)}`],
-    chapter: (slug, chapter) => /^\d+(?:\.\d+)?$/.test(chapter.providerEpisodeId)
-      ? [`/comic/softkomik/chapter/${part(slug)}/${part(chapter.providerEpisodeId)}`] : undefined
   }),
   source("mangakita", {
     latest: (_, page) => ["/comic/mangakita/list", { order: "update", page }],

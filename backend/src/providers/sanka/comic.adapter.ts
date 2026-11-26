@@ -8,7 +8,7 @@ import { normalizeContent, normalizeDetail, normalizeImageUrl, unwrapPayload } f
 import { ContentProvider } from "./provider.types";
 
 const imageHosts = new Set(config.SANKA_COMIC_IMAGE_HOSTS.split(",").map(host => host.trim().toLowerCase()).filter(Boolean));
-export const comicEnabled = imageHosts.size > 0;
+const verifiedComicCards = new LRUCache<string, NormalizedContent>({ max: 1500, ttl: 6 * 60 * 60 * 1000 });
 const detailBackup = new LRUCache<string, NormalizedContent>({ max: 300, ttl: 6 * 60 * 60 * 1000 });
 
 function unavailable(message: string, statusCode = 501): never {
@@ -21,7 +21,7 @@ function object(value: unknown): Record<string, unknown> {
 
 function comicType(value: unknown) {
   const item = object(value);
-  const types = [item.comic_type, item.comicType, item.type, item.format, item.country, item.category];
+  const types = [item.comic_type, item.comicType, item.type, item.format, item.country, item.category, object(item.metadata).type];
   for (const value of types) {
     if (typeof value !== "string") continue;
     switch (value.trim().toLowerCase()) {
@@ -41,7 +41,7 @@ function readList(payload: unknown, keys: string[]): unknown[] {
   throw new Error("Format daftar komik belum dikenali.");
 }
 
-function readPages(payload: unknown) {
+function readPages(payload: unknown, source: ComicSource) {
   const data = unwrapPayload(payload);
   const root = object(data);
   const pages = Array.isArray(data) ? data : root.images ?? root.pages ?? root.image_urls ?? object(root.chapter).images;
@@ -49,7 +49,10 @@ function readPages(payload: unknown) {
     const url = normalizeImageUrl(image);
     if (!url) return null;
     const parsed = new URL(url);
-    return !parsed.port && imageHosts.has(parsed.hostname) ? url : null;
+    if (source.id === "comic" && parsed.hostname === "komiku.org" && parsed.pathname.startsWith("/asset/img/")) return null;
+    const knownReader = source.id === "softkomik" && parsed.hostname === "psy1.komik.im"
+      && /^\/(?:memberUploads|uploads)\//.test(parsed.pathname);
+    return !parsed.port && (imageHosts.has(parsed.hostname) || knownReader) ? url : null;
   });
 }
 
@@ -63,6 +66,10 @@ function chapterNumber(chapter: NormalizedEpisode) {
   return match ? Number(match[1]) : undefined;
 }
 
+const latestSources = [
+  ...comicSources.filter(source => source.id === "softkomik"),
+  ...comicSources.filter(source => source.id !== "softkomik")
+];
 const listFields = ["comics", "manga", "items", "results", "list", "comicsList", "latest", "popular"];
 export const comicProviderId = (type: ComicContentType, source: ComicSource) =>
   source.id === "comic" ? `sanka-${type}` : `sanka-${source.id}-${type}`;
@@ -77,7 +84,7 @@ export class SankaComicAdapter implements ContentProvider {
   home() { return this.latest(); }
 
   latest(page = 1) {
-    return this.withBackup(source => source.latest?.(this.contentType, page), true);
+    return this.withBackup(source => source.latest?.(this.contentType, page), true, latestSources);
   }
 
   popular(page = 1) {
@@ -88,12 +95,11 @@ export class SankaComicAdapter implements ContentProvider {
     return this.withBackup(source => source.search(query, page));
   }
 
-  private async withBackup(request: (source: ComicSource) => ReturnType<ComicSource["search"]> | undefined, scoped = false) {
-    if (!comicEnabled) return [];
+  private async withBackup(request: (source: ComicSource) => ReturnType<ComicSource["search"]> | undefined, scoped = false, sources = comicSources) {
     const deadline = Date.now() + 15_000;
     let hadResponse = false;
     let failure: unknown;
-    for (const source of comicSources) {
+    for (const source of sources) {
       if (Date.now() >= deadline) break;
       const spec = request(source);
       if (!spec) continue;
@@ -114,7 +120,9 @@ export class SankaComicAdapter implements ContentProvider {
       const type = comicType(item);
       if (type !== this.contentType && (type || !categoryScoped)) return [];
       const content = normalizeContent(item, comicProviderId(this.contentType, source), this.contentType);
-      return content ? [content] : [];
+      if (!content) return [];
+      verifiedComicCards.set(`${content.provider}:${content.providerId}`, content);
+      return [content];
     });
   }
 
@@ -142,12 +150,34 @@ export class SankaComicAdapter implements ContentProvider {
   }
 
   private async fetchDetail(source: ComicSource, slug: string) {
-    if (!comicEnabled) unavailable("Provider komik belum terhubung.");
     const [path, params] = source.detail(slug);
     const root = object(unwrapPayload(await sankaClient.get(path, params)));
     const comic = object(root.comic ?? root.manga ?? root.detail);
     const content = { ...root, ...comic };
-    if (comicType(content) !== this.contentType) unavailable("Judul tidak ditemukan pada kategori ini.", 404);
+    const type = comicType(content);
+    const provider = comicProviderId(this.contentType, source);
+    let cached = verifiedComicCards.get(`${provider}:${slug}`);
+    if (!cached && !type && source.scopedLatest && source.latest) {
+      try {
+        const items = await this.list(source, source.latest(this.contentType, 1), true);
+        cached = items.find(item => item.providerId === slug);
+      } catch {
+        // Missing type information still results in the explicit category error.
+      }
+    }
+    if (type !== this.contentType && (type || !cached)) unavailable("Judul tidak ditemukan pada kategori ini.", 404);
+    if (cached) {
+      content.title ??= cached.title;
+      content.cover ??= cached.cover;
+    }
+    if (source.id === "comic" && Array.isArray(content.chapters)) {
+      content.chapters = content.chapters.map(item => {
+        const chapter = object(item);
+        const link = chapter.link;
+        return typeof link === "string" && /^\/[\w.-]+-chapter-[\w.-]+\/$/.test(link)
+          ? { ...chapter, url: `https://komiku.org${link}` } : chapter;
+      });
+    }
     const chapters = source.chapters?.(slug);
     if (chapters) {
       try {
@@ -192,7 +222,7 @@ export class SankaComicAdapter implements ContentProvider {
         if (!detailLink) throw error;
       }
     }
-    const directPages = readPages(payload);
+    const directPages = readPages(payload, source);
     if (directPages.length && directPages.every(Boolean)) return { pages: directPages };
 
     const data = unwrapPayload(payload);
