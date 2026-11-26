@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nekoverse
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEV_AUTH_BYPASS
+        value: "false"
+      - key: SANKA_BASE_URL
+        value: https://www.sankavollerei.web.id
+      - key: SANKA_RATE_LIMIT_PER_MINUTE
+        value: "30"
