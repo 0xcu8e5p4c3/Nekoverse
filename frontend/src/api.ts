@@ -32,7 +32,7 @@ export const api = {
   }>(`/api/media/video/resolve?${new URLSearchParams({ type, slug })}`),
   mirrors: (type: ContentType, slug: string) => request<{ sources: MediaSource[] }>(`/api/episodes/${type}/${encodeURIComponent(slug)}/mirrors`),
   comicChapter: (type: ContentType, slug: string, chapter: string, provider?: string) => request<{
-    content: Content; chapter: Episode; pages: Array<string | null>; readingProvider: string;
+    content: Content; chapter: Episode; pages: Array<string | null>; readingProvider: string; sourcePage?: string;
   }>(`/api/media/comic/resolve?${new URLSearchParams({ type, slug, chapter, ...(provider ? { provider } : {}) })}`),
   popular: (type: ContentType, page = 1) => request<{ items: Content[] }>(`/api/${type}/popular?page=${page}`),
   comicStatus: () => request<{ enabled: boolean; reason: string }>("/api/comics/status"),

@@ -25,3 +25,7 @@ Uji Chromium headless dengan fixture lokal memverifikasi katalog manhwa, tautan 
 - Integrasi lokal menguji fallback katalog saat HTTP 200 berisi `status: false`, identitas dan penolakan kategori yang salah untuk detail provider cadangan, serta fallback chapter setelah respons utama HTTP 404. Gambar cadangan dipakai setelah satu kecocokan judul dan nomor chapter ditemukan.
 - Pemeriksaan langsung `/comic/type/manga` menerima HTTP 200 dengan array kosong. `/comic/bacakomik/only/manga` mengembalikan HTTP 403. Pengujian langsung dihentikan setelah penolakan tersebut. Pemutaran reader dengan gambar produksi belum terverifikasi.
 - Uji Chromium dengan fixture lokal memverifikasi tautan katalog dan detail membawa ID sumber cadangan, serta reader menampilkan pemberitahuan saat menggunakan sumber cadangan.
+
+## URL halaman sumber
+
+`npm run build && node --test backend/test/*.cjs` memverifikasi ekstraksi gambar berurutan dari HTML fixture, resolusi URL relatif, MP4/HLS di elemen video, penolakan host tak terdaftar dan IP privat, serta respons rute chapter saat JSON Sanka hanya menyertakan tautan sumber. Verifikasi end-to-end pada host produksi memerlukan aturan host dan selector yang sudah ditinjau.

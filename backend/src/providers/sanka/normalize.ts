@@ -162,7 +162,7 @@ function classifySource(url: URL, hint: string, mime: string): MediaSource["type
   return "external_page";
 }
 
-const mediaKey = /^(?:urls?|src|file|link|embed(?:_url)?|iframe(?:_url)?|stream(?:ing)?(?:_?url)?|video(?:_?url)?|hls|mp4|mirror(?:_?url)?|download(?:_?url)?)$/i;
+const mediaKey = /^(?:urls?|src|file|link|embed(?:_url)?|iframe(?:_url)?|stream(?:ing)?(?:_?url)?|video(?:_?url)?|hls|mp4|mirror(?:_?url)?|download(?:_?url)?|(?:source|page|external|watch)_?url)$/i;
 const mediaGroup = /^(?:(?:stream(?:ing)?|video|download|embed|iframe|mirror|server|source|playlist|hls|mp4)(?:s|_?links?|_?sources?|_?servers?|_?data|_?list)?|\d{3,4}p)$/i;
 
 export function extractMediaSources(payload: unknown): MediaSource[] {

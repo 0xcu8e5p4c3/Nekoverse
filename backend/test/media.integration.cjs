@@ -28,6 +28,11 @@ test("video and comic routes isolate upstream failures and categories", { timeou
       manga: { slug: "backup-title", title: "Backup Title", type: "manga" },
       chapters: [{ slug: "baca-part", title: "Chapter 4" }]
     },
+    "/comic/comic/page-only": {
+      comic: { slug: "page-only", title: "Page Only", type: "manhua" },
+      chapters: [{ slug: "page-part", title: "Special" }]
+    },
+    "/comic/chapter/page-part": { chapter_url: "https://reader.example/chapter/page-part" },
     "/comic/bacakomik/chapter/baca-part": { images: ["https://images.example/fallback.webp"] },
     "/comic/comic/original-title": {
       comic: { slug: "original-title", title: "Backup Title", type: "manga" },
@@ -116,4 +121,7 @@ test("video and comic routes isolate upstream failures and categories", { timeou
   assert.equal(fallback.readingProvider, "sanka-bacakomik-manga");
   assert.deepEqual(fallback.pages, ["https://images.example/fallback.webp"]);
   assert(!requests.some(url => url.includes("wrong-type")));
+  const page = await (await get("/api/media/comic/resolve?type=manhua&slug=page-only&chapter=page-part")).json();
+  assert.deepEqual(page.pages, []);
+  assert.equal(page.sourcePage, "https://reader.example/chapter/page-part");
 });

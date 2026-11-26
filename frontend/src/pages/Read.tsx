@@ -22,7 +22,14 @@ export default function Read() {
     <button className="secondary-button" onClick={() => query.refetch()}>Coba lagi</button>
   </div>;
 
-  const { content, pages, readingProvider, chapter: selected } = query.data;
+  const { content, pages, readingProvider, sourcePage, chapter: selected } = query.data;
+  if (!pages.length && sourcePage) {
+    return <div className="page">
+      <h1>{selected.title}</h1>
+      <p>Halaman chapter tersedia di situs sumber.</p>
+      <a className="secondary-button" href={sourcePage} target="_blank" rel="noopener noreferrer">Buka situs sumber</a>
+    </div>;
+  }
   return <Chapter key={`${type}:${slug}:${chapter}:${provider}:${readingProvider}`} content={content} selected={selected} pages={pages} readingProvider={readingProvider} initialPage={Number(params.get("page"))} />;
 }
 

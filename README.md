@@ -152,3 +152,13 @@ Isi `SANKA_COMIC_IMAGE_HOSTS` dengan hostname HTTPS yang telah ditinjau dan diiz
 Jalankan uji integrasi lokal dengan `npm run build && node --test backend/test/media.integration.cjs`. Skenario ini menggunakan fixture HTTP lokal.
 
 Katalog dan pencarian komik beralih ke sumber cadangan saat hasil kosong atau gagal. Detail yang pernah berhasil dapat digunakan kembali dari cache metadata hingga enam jam ketika upstream gagal. Reader mencari edisi cadangan berdasarkan kategori, judul, dan nomor chapter. Identitas asli tetap dipakai untuk bookmark dan riwayat. Semua sumber ini memakai host Sanka yang sama, sehingga fallback antar-provider juga bergantung pada ketersediaan host tersebut.
+
+### URL halaman sumber dari JSON Sanka
+
+Jika JSON berisi URL media langsung, reader dan player memakai URL tersebut. Untuk URL halaman sumber, isi `MEDIA_PAGE_RULES` dengan hostname HTTPS dan selector yang telah ditinjau. Contoh format dengan domain ilustratif:
+
+```env
+MEDIA_PAGE_RULES='{"reader.example":{"comic":"#chapter img","mediaHosts":["cdn.example"]},"video.example":{"video":"video, video source","mediaHosts":["cdn.example"]}}'
+```
+
+Sumber komik tetap memerlukan hostname gambar di `SANKA_COMIC_IMAGE_HOSTS`. Backend mengambil HTML dari host yang diizinkan dan mengirim URL hasil parsing. Gambar serta video dimuat oleh browser dari sumbernya. Jika halaman tidak dapat diproses, aplikasi mempertahankan tautan sumber atau mencoba sumber cadangan. Konfigurasi ini memerlukan halaman publik dengan izin penggunaan media.

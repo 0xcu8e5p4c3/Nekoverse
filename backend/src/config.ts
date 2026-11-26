@@ -37,6 +37,7 @@ const schema = z.object({
   SUPABASE_URL: optionalUrl,
   SUPABASE_SERVICE_ROLE_KEY: optionalString,
   SANKA_COMIC_IMAGE_HOSTS: z.string().default(""),
+  MEDIA_PAGE_RULES: z.string().default("{}"),
   ALLOWED_EMBED_HOSTS: z.string().default(""),
   ADMIN_TELEGRAM_IDS: z.string().default("9083211680")
 });

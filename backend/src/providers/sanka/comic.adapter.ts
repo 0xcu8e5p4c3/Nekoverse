@@ -1,4 +1,5 @@
 import { LRUCache } from "lru-cache";
+import { resolveSourcePage, safeHttpsUrl } from "../../media/source-page";
 import { config } from "../../config";
 import { ComicContentType, NormalizedContent, NormalizedEpisode } from "../../types";
 import { sankaClient } from "./client";
@@ -164,9 +165,10 @@ export class SankaComicAdapter implements ContentProvider {
     const chapter = content.episodes.find(item => item.providerEpisodeId === chapterSlug);
     if (!chapter) unavailable("Chapter tidak ditemukan pada judul ini.", 404);
     let originalPages: Array<string | null> = [];
+    let sourcePage: string | undefined;
     let primaryError: unknown;
     try {
-      originalPages = await this.getPages(source, slug, chapter);
+      ({ pages: originalPages, sourcePage } = await this.getPages(source, slug, chapter));
       if (originalPages.length && originalPages.every(Boolean)) return { content, chapter, pages: originalPages, readingProvider: provider };
     } catch (error) {
       primaryError = error;
@@ -174,14 +176,37 @@ export class SankaComicAdapter implements ContentProvider {
     const backup = await this.backupChapter(source, content, chapter);
     if (backup) return { content, chapter, ...backup };
     if (originalPages.some(Boolean)) return { content, chapter, pages: originalPages, readingProvider: provider };
+    if (sourcePage) return { content, chapter, pages: [], readingProvider: provider, sourcePage };
     if (primaryError) throw primaryError;
     unavailable("Chapter tidak memiliki gambar dari host yang diizinkan.");
   }
 
   private async getPages(source: ComicSource, slug: string, chapter: NormalizedEpisode) {
     const spec = source.chapter?.(slug, chapter);
-    if (!spec) return [];
-    return readPages(await sankaClient.get(spec[0], spec[1], 30));
+    const detailLink = chapter.url ? safeHttpsUrl(chapter.url)?.href : undefined;
+    let payload: unknown;
+    if (spec) {
+      try {
+        payload = await sankaClient.get(spec[0], spec[1], 30);
+      } catch (error) {
+        if (!detailLink) throw error;
+      }
+    }
+    const directPages = readPages(payload);
+    if (directPages.length && directPages.every(Boolean)) return { pages: directPages };
+
+    const data = unwrapPayload(payload);
+    const root = object(data);
+    const nested = object(root.chapter);
+    const link = [data, root.chapter_url, root.source_url, root.page_url, root.url, root.link,
+      nested.chapter_url, nested.source_url, nested.url, detailLink]
+      .map(value => typeof value === "string" ? safeHttpsUrl(value)?.href : undefined)
+      .find(Boolean);
+    if (!link) return { pages: directPages };
+    const scraped = (await resolveSourcePage(link, "comic")).filter(url => imageHosts.has(new URL(url).hostname));
+    const directCount = directPages.filter(Boolean).length;
+    const useScraped = scraped.length > directCount && (directCount === 0 || scraped.length >= directPages.length);
+    return { pages: useScraped ? scraped : directPages, sourcePage: link };
   }
 
   private async backupChapter(original: ComicSource, content: NormalizedContent, chapter: NormalizedEpisode) {
@@ -201,7 +226,7 @@ export class SankaComicAdapter implements ContentProvider {
         if (normalizedTitle(detail.title) !== title) continue;
         const matches = detail.episodes.filter(item => chapterNumber(item) === number);
         if (matches.length !== 1) continue;
-        const pages = await this.getPages(source, candidate.providerId, matches[0]);
+        const { pages } = await this.getPages(source, candidate.providerId, matches[0]);
         if (pages.length && pages.every(Boolean)) return { pages, readingProvider: candidate.provider };
       } catch {
         // Individual provider failures remain available in Sanka request diagnostics.

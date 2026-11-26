@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { animekompi, donghub, getProvider } from "../providers/sanka";
+import { resolveSourcePage } from "../media/source-page";
 import { extractMediaSources } from "../providers/sanka/normalize";
 
 export const episodeRouter = Router();
@@ -46,6 +47,16 @@ videoResolverRouter.get("/resolve", async (req, res, next) => {
     if (!episode && mirrors.length === 0 && episodeResult.status === "rejected") throw episodeResult.reason;
     const sources = new Map(mirrors.map(item => [item.id, item]));
     episode?.sources.forEach(item => sources.set(item.id, item));
+    if (![...sources.values()].some(item => item.playable)) {
+      const pages = [...sources.values()].filter(source => source.type === "external_page").slice(0, 4);
+      for (const page of pages) {
+        const urls = await resolveSourcePage(page.url, "video");
+        for (const source of extractMediaSources({ sources: urls.map(url => ({ url, label: page.serverName })) })) {
+          sources.set(source.id, source);
+        }
+        if (urls.length) break;
+      }
+    }
     res.json({
       episode: {
         title: episode?.title ?? "Episode",
